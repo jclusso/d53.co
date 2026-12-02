@@ -70,7 +70,7 @@ group :test do
   gem 'minitest-retry'
 end
 
-gem 'tailwindcss-rails', '~> 4.4'
+gem 'tailwindcss-rails', '~> 4.7'
 
 gem 'dockerfile-rails', '>= 1.6', group: :development
 gem 'dnsruby', github: 'alexdalitz/dnsruby'
