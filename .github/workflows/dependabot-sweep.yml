@@ -3,15 +3,24 @@
 #
 # - recreates it when it conflicts or is missing a required check, such as
 #   PRs opened before a check was added
+# - recreates it once no open `ci fix` PR is left, when it was waiting on one
 # - starts a review when its current commit has no decision yet
 # - labels it `needs human` when a review of its current commit ended without
 #   a decision, or approved it without turning on auto-merge
 name: Dependabot Sweep
 
 on:
+  # Runs after every merge too, so PRs waiting on a CI fix go as soon as
+  # the fix lands.
+  push:
+    branches: [master]
   schedule:
     - cron: "0 13 * * *"
   workflow_dispatch:
+
+# Overlapping sweeps would recreate the same PR twice.
+concurrency:
+  group: dependabot-sweep
 
 permissions:
   contents: read
@@ -42,6 +51,19 @@ jobs:
             info=$(gh pr view "$pr" --json headRefOid,mergeStateStatus,autoMergeRequest,labels,commits)
             if jq -e '.labels | any(.name == "needs human")' <<<"$info" >/dev/null; then
               echo "#$pr: waiting on a human"
+              return
+            fi
+
+            if jq -e '.labels | any(.name == "waiting on ci fix")' <<<"$info" >/dev/null; then
+              if [ "$(gh pr list --label "ci fix" --state open --json number --jq length)" != "0" ]; then
+                echo "#$pr: waiting on a ci fix"
+              else
+                echo "#$pr: ci fix merged, recreating"
+                # Recreate first, so a failed comment leaves the label for the
+                # next sweep to retry.
+                GH_TOKEN="$DEPENDABOT_PAT" gh pr comment "$pr" --body "@dependabot recreate"
+                gh pr edit "$pr" --remove-label "waiting on ci fix"
+              fi
               return
             fi
 
