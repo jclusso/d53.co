@@ -9,9 +9,9 @@ GIT
 
 GIT
   remote: https://github.com/amazing-print/amazing_print.git
-  revision: b2bebbd15c7f4452ec7579519f6865f86e5d3e60
+  revision: 9697fd6f3205fbde48bdfff98ec881f08c8f6964
   specs:
-    amazing_print (2.0.0)
+    amazing_print (3.0.0)
 
 GIT
   remote: https://github.com/rails/rails.git
@@ -124,7 +124,7 @@ GEM
       railties
     addressable (2.10.0)
       public_suffix (>= 2.0.2, < 8.0)
-    annotaterb (4.22.0)
+    annotaterb (4.26.0)
       activerecord (>= 6.0.0)
       activesupport (>= 6.0.0)
     ast (2.4.3)
@@ -298,9 +298,9 @@ GEM
       rubocop (>= 1.75.0, < 2.0)
       rubocop-ast (>= 1.44.0, < 2.0)
     ruby-progressbar (1.13.0)
-    rubyzip (3.7.0)
+    rubyzip (3.7.1)
     securerandom (0.4.1)
-    selenium-webdriver (4.52.0)
+    selenium-webdriver (4.54.0)
       base64 (~> 0.2)
       logger (~> 1.4)
       rubyzip (>= 1.2.2, < 4.0)
