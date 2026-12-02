@@ -1,0 +1,50 @@
+# Caches master's gems for `dependabot-review.md`, whose agent job can only
+# read the cache. The key has to match the one that workflow computes.
+name: Dependabot Review Gems
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cache:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Find the cache key
+        id: key
+        run: echo "key=dependabot-review-gems-$ImageOS-$(cat .ruby-version)-$(sha256sum Gemfile.lock | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: vendor/bundle
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+
+      - name: Install packages
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libpq-dev
+
+      - uses: ruby/setup-ruby@v1
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          ruby-version: .ruby-version
+
+      - name: Install gems
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          BUNDLE_PATH: vendor/bundle
+          BUNDLE_FROZEN: "true"
+        run: bundle install
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: vendor/bundle
+          key: ${{ steps.key.outputs.key }}

@@ -22,7 +22,7 @@ on:
       id: reviewable
       if: >-
         github.event_name == 'workflow_dispatch' ||
-        (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.triggering_actor.login == 'dependabot[bot]')
+        (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.triggering_actor.login == 'dependabot[bot]' && github.event.workflow_run.pull_requests[0].number)
       continue-on-error: true
       env:
         GH_TOKEN: ${{ github.token }}
@@ -51,7 +51,7 @@ on:
 run-name: "${{ github.event_name == 'workflow_dispatch' && format('Review #{0} (manual)', inputs.pr) || format('Review #{0}: {1}', github.event.workflow_run.pull_requests[0].number, github.event.workflow_run.display_title) }}"
 if: >-
   (github.event_name == 'workflow_dispatch' ||
-  (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.triggering_actor.login == 'dependabot[bot]')) &&
+  (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.triggering_actor.login == 'dependabot[bot]' && github.event.workflow_run.pull_requests[0].number)) &&
   needs.pre_activation.outputs.reviewable_result == 'success'
 permissions:
   contents: read
@@ -62,9 +62,6 @@ concurrency:
   group: gh-aw-${{ github.workflow }}
   queue: max
   job-discriminator: ${{ github.run_id }}
-# The sandbox firewall can't reach service containers on Ubuntu 26.04 runners
-# (gh-aw-firewall#11083). Remove once gh-aw ships firewall v0.29.7 or later.
-runs-on: ubuntu-24.04
 engine: claude
 model: claude-opus-5-5
 checkout:
@@ -101,6 +98,8 @@ steps:
       GH_TOKEN: ${{ github.token }}
       HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
       MANUAL_PR: ${{ inputs.pr }}
+      GH_AW_AGENT_FOLDERS: ".agents .claude .github"
+      GH_AW_AGENT_FILES: "AGENTS.md CLAUDE.md"
     run: |
       if [ -n "$MANUAL_PR" ]; then
         read -r author HEAD_BRANCH < <(gh pr view "$MANUAL_PR" --json author,headRefName --jq '"\(.author.login) \(.headRefName)"')
@@ -110,46 +109,27 @@ steps:
         fi
       fi
       git switch -C "$HEAD_BRANCH"
+      # gh-aw only restores master's agent instructions after its own PR
+      # checkout, which manual runs skip, so restore them here.
+      bash "$RUNNER_TEMP/gh-aw/actions/restore_base_github_folders.sh"
   - name: Install packages
     run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libpq-dev
-  - uses: ruby/setup-ruby@v1
+  - uses: ruby/setup-ruby@v1.346.0
     with:
       ruby-version: .ruby-version
-  # Preinstall master's gems so the sandbox only installs what the PR changes.
-  # The cache only ever holds master's gems, installed here before the sandbox
-  # starts, so a PR's dependencies can't tamper with later reviews. It's only
-  # a speedup, so these steps never fail the review.
-  - name: Find master's lockfile
+  # `dependabot-review-gems.yml` caches master's gems on every push to master,
+  # so the sandbox only installs what the PR changes. The agent job can only
+  # read the cache.
+  - name: Find master's gem cache
     id: master-gems
-    continue-on-error: true
     run: |
       git fetch --depth 1 origin refs/heads/master
-      dir="$RUNNER_TEMP/master-gems"
-      mkdir -p "$dir"
-      for f in Gemfile Gemfile.lock .ruby-version; do git show "FETCH_HEAD:$f" > "$dir/$f"; done
-      if cmp -s "$dir/.ruby-version" .ruby-version; then
-        echo "dir=$dir" >> "$GITHUB_OUTPUT"
-        echo "key=dependabot-review-gems-$ImageOS-$(cat .ruby-version)-$(sha256sum "$dir/Gemfile.lock" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      if [ "$(git show FETCH_HEAD:.ruby-version)" = "$(cat .ruby-version)" ]; then
+        echo "key=dependabot-review-gems-$ImageOS-$(cat .ruby-version)-$(git show FETCH_HEAD:Gemfile.lock | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       fi
-  - id: gem-cache
-    if: steps.master-gems.outputs.key
+  - if: steps.master-gems.outputs.key
     continue-on-error: true
-    uses: actions/cache/restore@v6
-    with:
-      path: vendor/bundle
-      key: ${{ steps.master-gems.outputs.key }}
-  - name: Install master's gems
-    id: install-gems
-    if: steps.master-gems.outputs.key && steps.gem-cache.outputs.cache-hit != 'true'
-    continue-on-error: true
-    env:
-      BUNDLE_GEMFILE: ${{ steps.master-gems.outputs.dir }}/Gemfile
-      BUNDLE_PATH: ${{ github.workspace }}/vendor/bundle
-      BUNDLE_FROZEN: "true"
-    run: bundle install
-  - if: steps.install-gems.outcome == 'success'
-    continue-on-error: true
-    uses: actions/cache/save@v6
+    uses: actions/cache/restore@v6.1.0
     with:
       path: vendor/bundle
       key: ${{ steps.master-gems.outputs.key }}
