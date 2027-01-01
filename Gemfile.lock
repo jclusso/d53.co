@@ -1,11 +1,11 @@
 GIT
   remote: https://github.com/alexdalitz/dnsruby.git
-  revision: 74f5c4e6eec0552aad0f7b7f0928adb695172c5c
+  revision: 674a7ab905713a073a01c099f4f2f9880cc559ce
   specs:
-    dnsruby (1.73.1)
+    dnsruby (2.0.0)
       base64 (>= 0.2)
       logger (~> 1.6)
-      simpleidn (~> 0.2.1)
+      simpleidn (>= 0.2.1, < 0.4.0)
 
 GIT
   remote: https://github.com/amazing-print/amazing_print.git
@@ -305,7 +305,7 @@ GEM
       logger (~> 1.4)
       rubyzip (>= 1.2.2, < 4.0)
       websocket (~> 1.0)
-    simpleidn (0.2.3)
+    simpleidn (0.3.1)
     sprockets (4.4.1)
       concurrent-ruby (~> 1.1)
       logger
