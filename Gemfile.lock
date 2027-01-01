@@ -9,7 +9,7 @@ GIT
 
 GIT
   remote: https://github.com/amazing-print/amazing_print.git
-  revision: 9697fd6f3205fbde48bdfff98ec881f08c8f6964
+  revision: da88431a4645ec2c0599a7b606ebb77c2bb544b5
   specs:
     amazing_print (3.0.0)
 
@@ -151,8 +151,8 @@ GEM
     connection_pool (3.0.3)
     crass (1.0.9)
     date (3.6.0)
-    debug (1.11.2)
-      irb (~> 1.10)
+    debug (1.13.3)
+      irb (~> 1.17)
       reline (>= 0.3.8)
     dockerfile-rails (1.7.10)
       rails (>= 3.0.0)
