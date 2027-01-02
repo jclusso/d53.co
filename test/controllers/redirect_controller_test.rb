@@ -97,6 +97,27 @@ class RedirectControllerTest < ActionDispatch::IntegrationTest
     assert_select 'tbody a', text: @domain
   end
 
+  test 'should refuse a prefetch without running a lookup' do
+    [
+      { 'X-Sec-Purpose' => 'prefetch' },
+      { 'Sec-Purpose' => 'prefetch' },
+      { 'Sec-Purpose' => 'prefetch;prerender' },
+      { 'Purpose' => 'prefetch' }
+    ].each do |headers|
+      assert_no_difference('Query.count') do
+        get "/a/#{@domain}", headers: headers
+      end
+
+      assert_response :service_unavailable
+      assert_equal 'no-store', response.headers['Cache-Control']
+    end
+  end
+
+  test 'should not prefetch shortcut links on hover' do
+    get query_url(queries(:one))
+    assert_select 'meta[name="turbo-prefetch"][content="false"]'
+  end
+
   private
 
   def new_query

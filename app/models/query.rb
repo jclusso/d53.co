@@ -14,6 +14,10 @@
 #  updated_at    :datetime         not null
 #  session_id    :string
 #
+# Indexes
+#
+#  index_queries_on_session_id_and_created_at  (session_id,created_at DESC)
+#
 class Query < ApplicationRecord
   self.inheritance_column = nil
 
@@ -44,6 +48,7 @@ class Query < ApplicationRecord
     return unless value.present?
 
     cleaned_value = value.
+      unicode_normalize. # accents can arrive as separate characters
       gsub(/[[:space:]]/, '').
       tr('。．｡', '.'). # normalize the dots internationalized names allow
       sub(%r{\A(\w+:)?//}, ''). # remove protocol

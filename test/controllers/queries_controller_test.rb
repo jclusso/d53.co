@@ -24,29 +24,35 @@ class QueriesControllerTest < ActionDispatch::IntegrationTest
     assert_select 'tbody', false
   end
 
-  test 'index lists every query with the all filter' do
+  test 'index ignores a filter for every query' do
     get queries_url(filter: 'all')
-    assert_select 'tbody tr', Query.count
+    assert_select 'tbody', false
+
+    queries(:two).update!(session_id: start_session)
+    get queries_url(filter: 'all')
+    assert_select 'tbody tr', 1
+    assert_select 'tbody a', text: queries(:two).domain
   end
 
   test 'index clamps the limit' do
+    session_id = start_session
     Query.insert_all(
       Array.new(30) do |i|
         {
           domain: "#{i}.d53.co", type: 'A', server: 'Cloudflare',
-          server_ip: '1.1.1.1', results: {}
+          server_ip: '1.1.1.1', results: {}, session_id: session_id
         }
       end
     )
 
-    get queries_url(filter: 'all')
+    get queries_url
     assert_select 'tbody tr', 25
 
-    get queries_url(filter: 'all', limit: 27)
+    get queries_url(limit: 27)
     assert_select 'tbody tr', 27
 
-    get queries_url(filter: 'all', limit: 1000)
-    assert_select 'tbody tr', Query.count
+    get queries_url(limit: 1000)
+    assert_select 'tbody tr', 30
   end
 
   test 'index prefills type and server from the latest query' do

@@ -1,13 +1,11 @@
 class QueriesController < ApplicationController
+  include LimitsLookups
+
   before_action :set_query, only: :show
   before_action :set_owned_query, only: :destroy
 
   def index
-    @queries = if params[:filter] == 'all'
-                 Query.all
-               else
-                 Query.for_session(session.id.to_s)
-               end.order(created_at: :desc)
+    @queries = Query.for_session(session.id.to_s).order(created_at: :desc)
 
     @query = Query.new(@queries.first&.slice(:type, :server))
     @limit = params[:limit].to_i.clamp(25, 500)

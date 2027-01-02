@@ -14,6 +14,10 @@
 #  updated_at    :datetime         not null
 #  session_id    :string
 #
+# Indexes
+#
+#  index_queries_on_session_id_and_created_at  (session_id,created_at DESC)
+#
 require 'test_helper'
 
 class QueryTest < ActiveSupport::TestCase
@@ -78,6 +82,16 @@ class QueryTest < ActiveSupport::TestCase
   test 'domain setter will normalize internationalized periods' do
     query = Query.new(domain: '日本。jp。')
     assert_equal '日本.jp', query.domain
+  end
+
+  test 'domain setter will combine separate accents' do
+    query = Query.new(domain: "mu\u0308nchen.de")
+    assert_equal 'münchen.de', query.domain
+
+    long_query = Query.new(
+      domain: (["e\u0301" * 26] * 5).join('.'), server: 'Google', type: 'A'
+    )
+    assert long_query.valid?
   end
 
   test 'server setter will only set known server' do

@@ -1,2 +1,6 @@
 #!/usr/bin/env ruby
-exec "./bin/rails", "server", *ARGV
+Dir.chdir(File.expand_path("..", __dir__))
+
+# offshoot sets PORT and copies the main checkout's data into a new worktree
+# before it starts the server.
+exec "bundle", "exec", "offshoot", "bin/rails", "server", *ARGV
