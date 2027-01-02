@@ -32,7 +32,7 @@ en:
     states:
       no_records:
         title: "No %{type} records"
-        body: "%{domain} exists, but it has no %{type} records."
+        body: "The server returned no %{type} records for %{domain}. It may have other record types, or the name may not exist."
       unknown:
         title: "No %{type} records"
         body: "The server returned no %{type} records for %{domain}."
