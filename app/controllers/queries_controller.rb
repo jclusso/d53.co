@@ -15,10 +15,10 @@ class QueriesController < ApplicationController
 
   def show
     @answer = @query.answer
-    @view = [params[:view], session[:last_query_view]].find do |view|
+    @view = [params[:view], session[:query_view]].find do |view|
       VIEWS.include?(view)
     end || VIEWS.first
-    session[:last_query_view] = @view
+    session[:query_view] = @view
   end
 
   def create
