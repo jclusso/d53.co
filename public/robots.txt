@@ -1,1 +1,8 @@
 # See https://www.robotstxt.org/robotstxt.html for documentation on how to use the robots.txt file
+
+# Crawl the homepage and its assets. Everything else with a second slash is a
+# saved lookup (/queries/:id) or a shortcut that runs one (/mx/d53.co).
+User-agent: *
+Allow: /assets/
+Disallow: /queries/
+Disallow: /*/
