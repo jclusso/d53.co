@@ -1,0 +1,4 @@
+<div class="flex items-start gap-2 bg-black p-3 rounded-lg border-2 border-neutral-800">
+  <pre tabindex="0" class="min-w-0 grow overflow-x-auto text-sm outline-lime-500 outline-offset-4 focus-visible:outline-2"><code><%= code %></code></pre>
+  <%= render 'queries/results/copy', value: code if local_assigns.fetch(:copy, true) %>
+</div>

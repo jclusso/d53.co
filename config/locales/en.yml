@@ -64,3 +64,5 @@ en:
         title: "The lookup failed"
         body: "%{server} returned an error for %{domain}. Try again, or try another server."
     service_name_html: "%{type} records live at a service name such as <code>%{example}</code>, not at the domain itself."
+    dnssec_failed_text: "This domain failed DNSSEC validation (SERVFAIL). %{server} refused to answer, so this was fetched with validation turned off."
+    unsupported_records_text: "The server only answered with record types that can't be shown here."

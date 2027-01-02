@@ -18,6 +18,10 @@ module LimitsLookups
 
   def too_many_lookups
     response.headers['Retry-After'] = PERIOD.to_i.to_s
+    render_too_many_lookups
+  end
+
+  def render_too_many_lookups
     render :too_many_lookups, formats: :html, status: :too_many_requests
   end
 end

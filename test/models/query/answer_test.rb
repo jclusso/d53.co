@@ -115,6 +115,21 @@ class Query::AnswerTest < ActiveSupport::TestCase
       needs_service_name?
   end
 
+  test 'as_json always has the same keys' do
+    answer = answer('NXDOMAIN')
+    assert_equal(
+      %w[domain type server from duration status dnssec_failed answer],
+      answer.as_json.keys
+    )
+    assert_equal [], answer.as_json['answer']
+    assert_equal [ADDRESS], answer('NOERROR', [ADDRESS]).as_json['answer']
+  end
+
+  test 'text_lines start with the aliases' do
+    lines = answer('NOERROR', [ADDRESS, ALIAS]).text_lines
+    assert_equal %w[CNAME A], lines.map { |line| line.split("\t")[2] }
+  end
+
   private
 
   def answer(status, records = nil, **attributes)
