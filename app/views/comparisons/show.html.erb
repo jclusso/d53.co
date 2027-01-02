@@ -16,6 +16,9 @@
           </p>
         <% end %>
         <p class="text-neutral-400">TTLs and the order of records aren't compared.</p>
+        <% if @comparison.answers.any?(&:unsupported_records?) %>
+          <p class="text-neutral-400">Some answers also have types of records that can't be compared here. Open a server to see its full response.</p>
+        <% end %>
       </div>
 
       <ul class="grid grid-cols-2 sm:grid-cols-3 gap-2">

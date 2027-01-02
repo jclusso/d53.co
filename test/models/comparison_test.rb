@@ -65,6 +65,20 @@ class ComparisonTest < ActiveSupport::TestCase
     assert_equal [8, 1], comparison.variants.map(&:size)
   end
 
+  test 'a record that cannot be shown differs from no records' do
+    caller_id = 'd53.co. 300 IN RP a.d53.co. b.d53.co.'
+    respond = ->(type, server) {
+      dns_answer('d53.co', type, *(caller_id if server == '8.8.8.8'))
+    }
+    comparison = with_dns_response(respond) { look_up('d53.co', 'ANY') }
+
+    assert_equal [8, 1], comparison.variants.map(&:size)
+    assert_equal(
+      %w[Google],
+      comparison.answers.select(&:unsupported_records?).map(&:server)
+    )
+  end
+
   test 'leaves servers that did not answer out of the comparison' do
     respond = ->(type, server) {
       raise Dnsruby::ResolvTimeout if server == '8.8.8.8'
