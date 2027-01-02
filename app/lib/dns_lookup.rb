@@ -17,10 +17,15 @@ class DNSLookup
         from: @server,
         answer: (response.answer.present? ? format_answer(response.answer) : nil)
       }.compact,
-      zone: response.to_s
+      zone: to_text(response)
     }.compact
   rescue Dnsruby::NXDomain => e
-    { json: { status: 'NXDOMAIN', from: @server }, zone: e.response.to_s }
+    # an alias pointing to a name that doesn't exist still returns the CNAME
+    answer = format_answer(e.response.answer).presence
+    {
+      json: { status: 'NXDOMAIN', from: @server, answer: answer }.compact,
+      zone: to_text(e.response)
+    }
   rescue Dnsruby::ServFail => e
     # the nameserver will return SERVFAIL if DNSSEC validation fails. we then
     # set `dnssec` to true because that tells the server that we want the raw
@@ -31,11 +36,13 @@ class DNSLookup
       retry
     end
 
-    { json: { status: 'SERVFAIL', from: @server }, zone: e.response.to_s }
+    { json: { status: 'SERVFAIL', from: @server }, zone: to_text(e.response) }
   rescue Dnsruby::ResolvTimeout
     { json: { status: 'TIMEOUT', from: @server } }
   rescue Dnsruby::NotImp => e
-    { json: { status: 'NOTIMP', from: @server }, zone: e.response.to_s }
+    { json: { status: 'NOTIMP', from: @server }, zone: to_text(e.response) }
+  rescue Dnsruby::Refused => e
+    { json: { status: 'REFUSED', from: @server }, zone: to_text(e.response) }
   rescue Dnsruby::OtherResolvError
     { json: { status: 'OTHER ERROR', from: @server } }
   ensure
@@ -54,7 +61,7 @@ class DNSLookup
         hash.merge!(
           flag: answer.flag.to_i,
           property_tag: answer.property_tag,
-          property_value: answer.property_value
+          property_value: to_text(answer.property_value)
         )
       when Dnsruby::RR::IN::CERT
         hash.merge!(
@@ -82,9 +89,24 @@ class DNSLookup
         )
       when Dnsruby::RR::IN::HINFO
         hash[:data] = answer.cpu
+      when Dnsruby::RR::IN::HTTPS, Dnsruby::RR::IN::SVCB
+        hash.merge!(
+          priority: answer.priority,
+          target: name_or_root(answer.target),
+          params: format_params(answer.params_to_hash)
+        )
       when Dnsruby::RR::IN::MX
         hash[:exchange] = answer.exchange.to_s
         hash[:preference] = answer.preference
+      when Dnsruby::RR::IN::NAPTR
+        hash.merge!(
+          order: answer.order,
+          preference: answer.preference,
+          flags: to_text(answer.flags),
+          service: to_text(answer.service),
+          regexp: to_text(answer.regexp),
+          replacement: name_or_root(answer.replacement)
+        )
       when Dnsruby::RR::IN::NS
         hash[:name] = answer.domainname.to_s
       when Dnsruby::RR::IN::PTR
@@ -99,8 +121,28 @@ class DNSLookup
           rname: answer.rname&.to_s,
           serial: answer.serial,
         )
+      when Dnsruby::RR::IN::SRV
+        hash.merge!(
+          priority: answer.priority,
+          weight: answer.weight,
+          port: answer.port,
+          target: name_or_root(answer.target)
+        )
+      when Dnsruby::RR::IN::SSHFP
+        hash.merge!(
+          algorithm: answer.alg.code,
+          fingerprint_type: answer.fptype.code,
+          fingerprint: answer.fp.unpack1('H*')
+        )
+      when Dnsruby::RR::IN::TLSA
+        hash.merge!(
+          usage: answer.usage,
+          selector: answer.selector,
+          matching_type: answer.matching_type,
+          data: answer.databin.unpack1('H*')
+        )
       when Dnsruby::RR::IN::TXT
-        hash[:strings] = answer.strings
+        hash[:strings] = answer.strings.map { |string| to_text(string) }
       when Dnsruby::RR::IN::URI
         hash.merge!(
           priority: answer.priority,
@@ -110,8 +152,22 @@ class DNSLookup
       end
       next if hash.keys.count == 1
 
-      hash.merge(ttl: answer.ttl)
+      hash.merge(owner: answer.name.to_s, ttl: answer.ttl)
     end.compact
+  end
+
+  # a key without a value, such as `no-default-alpn`, is on when present
+  def format_params(params)
+    params.transform_values { |value| value.nil? || to_text(value) }
+  end
+
+  def name_or_root(name)
+    name.to_s.presence || '.'
+  end
+
+  # DNS strings are bytes in any encoding, but JSON only holds UTF-8
+  def to_text(value)
+    value.to_s.dup.force_encoding(Encoding::UTF_8).scrub
   end
 
   def encode_as_b64(string)

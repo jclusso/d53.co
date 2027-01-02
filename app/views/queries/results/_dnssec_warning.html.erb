@@ -1,0 +1,9 @@
+<div class="p-4 bg-rose-950 border-2 border-rose-500 rounded-lg space-y-1">
+  <p class="font-semibold text-rose-300">This domain failed DNSSEC validation (SERVFAIL)</p>
+  <p class="text-sm sm:text-base text-rose-100">
+    <%= answer.server %> refused to answer because the domain's signatures don't
+    check out. The results below were fetched with validation turned off. The
+    usual cause is expired signatures or a misconfigured zone, but it can also
+    mean someone tampered with the response.
+  </p>
+</div>

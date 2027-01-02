@@ -21,6 +21,37 @@ class DNSLookupTest < ActiveSupport::TestCase
     assert_match 'NXDOMAIN', response[:zone]
   end
 
+  def test_nxdomain_keeps_the_alias_that_led_there
+    response = Dnsruby::Message.new('www.example.com', 'A')
+    response.header.rcode = 'NXDOMAIN'
+    response.add_answer(
+      Dnsruby::RR.create('www.example.com. 300 IN CNAME gone.example.net.')
+    )
+    error = Dnsruby::NXDomain.new
+    error.response = response
+
+    results = with_dns_response(-> { raise error }) do
+      dns_lookup.run('www.example.com', 'A')
+    end
+    assert_equal 'NXDOMAIN', results.dig(:json, :status)
+    assert_equal(
+      [
+        {
+          type: 'CNAME', name: 'gone.example.net', owner: 'www.example.com',
+          ttl: 300
+        }
+      ],
+      results.dig(:json, :answer)
+    )
+  end
+
+  def test_refused
+    lookup = DNSLookup.new('216.239.32.10')
+    response = lookup.run('example.com', 'A')
+    assert_equal({ status: 'REFUSED', from: '216.239.32.10' }, response[:json])
+    assert_match 'REFUSED', response[:zone]
+  end
+
   def test_timeout
     lookup = DNSLookup.new('1.2.3.4')
     response = lookup.run('timeout.testing.d53.co', 'NS')
@@ -87,6 +118,17 @@ class DNSLookupTest < ActiveSupport::TestCase
     assert_match "cname.testing.d53.co.\tIN\tCNAME", response[:zone]
   end
 
+  def test_cname_chain
+    answer = dns_lookup.run('www.github.com', 'A').dig(:json, :answer)
+    assert_equal(
+      [
+        { type: 'CNAME', name: 'github.com', owner: 'www.github.com' },
+        { type: 'A', owner: 'github.com' }
+      ],
+      answer.map { |record| record.except(:address, :ttl) }
+    )
+  end
+
   def test_dnskey
     response = get_answer('cloudflare.com', 'DNSKEY')
     assert_equal(
@@ -131,6 +173,37 @@ class DNSLookupTest < ActiveSupport::TestCase
     assert_match "cloudflare.com.\tIN\tANY", response[:zone]
   end
 
+  def test_https
+    response = get_answer('cloudflare.com', 'HTTPS')
+    assert_equal(
+      [
+        {
+          type: 'HTTPS', priority: 1, target: '.',
+          params: {
+            'alpn' => 'h3,h2', 'ipv4hint' => '104.16.132.229,104.16.133.229',
+            'ipv6hint' => '2606:4700::6810:84e5,2606:4700::6810:85e5'
+          }
+        }
+      ],
+      response[:json]
+    )
+    assert_match "cloudflare.com.\tIN\tHTTPS", response[:zone]
+  end
+
+  def test_https_param_without_a_value
+    response = Dnsruby::Message.new('example.com', 'HTTPS')
+    response.add_answer(
+      Dnsruby::RR.create('example.com. 300 IN HTTPS 1 . alpn=h3 no-default-alpn')
+    )
+    results = with_dns_response(-> { response }) do
+      dns_lookup.run('example.com', 'HTTPS')
+    end
+    assert_equal(
+      { 'alpn' => 'h3', 'no-default-alpn' => true },
+      results.dig(:json, :answer, 0, :params)
+    )
+  end
+
   def test_mx
     response = get_answer('mx.testing.d53.co', 'MX')
     assert_equal(
@@ -138,6 +211,18 @@ class DNSLookupTest < ActiveSupport::TestCase
       response[:json]
     )
     assert_match "mx.testing.d53.co.\tIN\tMX", response[:zone]
+  end
+
+  def test_naptr
+    response = get_answer('sip2sip.info', 'NAPTR')
+    assert_includes(
+      response[:json],
+      {
+        type: 'NAPTR', order: 5, preference: 100, flags: 's',
+        service: 'SIPS+D2T', regexp: '', replacement: '_sips._tcp.sip2sip.info'
+      }
+    )
+    assert_match "sip2sip.info.\tIN\tNAPTR", response[:zone]
   end
 
   def test_ns
@@ -191,6 +276,68 @@ class DNSLookupTest < ActiveSupport::TestCase
     assert_match "d53.co.\tIN\tSOA", response[:zone]
   end
 
+  def test_srv
+    response = get_answer('_xmpp-server._tcp.jabber.org', 'SRV')
+    assert_equal(
+      [
+        {
+          type: 'SRV', priority: 30, weight: 30, port: 5269,
+          target: 'scarlet.jabber.org'
+        }
+      ],
+      response[:json]
+    )
+    assert_match "_xmpp-server._tcp.jabber.org.\tIN\tSRV", response[:zone]
+  end
+
+  def test_sshfp
+    response = get_answer('freefall.freebsd.org', 'SSHFP')
+    assert_includes(
+      response[:json],
+      {
+        type: 'SSHFP', algorithm: 4, fingerprint_type: 2,
+        fingerprint: 'a09ec5297e544c158fe029dcb2bb1a21bd496df6edab328e3189e2de854b028d'
+      }
+    )
+    assert_match "freefall.freebsd.org.\tIN\tSSHFP", response[:zone]
+  end
+
+  def test_svcb
+    response = get_answer('_dns.resolver.arpa', 'SVCB')
+    record = response[:json].find { |answer| answer[:priority] == 1 }
+    assert_equal 'one.one.one.one', record[:target]
+    assert_equal '/dns-query{?dns}', record[:params]['dohpath']
+    assert_match "_dns.resolver.arpa.\tIN\tSVCB", response[:zone]
+  end
+
+  def test_tlsa
+    response = get_answer('_25._tcp.mail.ietf.org', 'TLSA')
+    assert_equal(
+      [
+        {
+          type: 'TLSA', usage: 3, selector: 1, matching_type: 1,
+          data: '38a88126a15ae8e643ce9447c3ce9a874ea0e05255d07ee12227809edbe5c7f1'
+        }
+      ],
+      response[:json]
+    )
+    assert_match "_25._tcp.mail.ietf.org.\tIN\tTLSA", response[:zone]
+  end
+
+  def test_txt_outside_ascii
+    response = Dnsruby::Message.new('example.com', 'TXT')
+    record = Dnsruby::RR.create('example.com. 300 IN TXT "x"')
+    record.strings = ['café'.b, "\xFF".b]
+    response.add_answer(record)
+
+    results = with_dns_response(-> { response }) do
+      dns_lookup.run('example.com', 'TXT')
+    end
+    assert_equal ['café', "\uFFFD"], results.dig(:json, :answer, 0, :strings)
+    assert_includes results.to_json, 'café'
+    assert_match 'café', results[:zone]
+  end
+
   def test_txt
     response = get_answer('txt.testing.d53.co', 'TXT')
     assert_equal([{ type: 'TXT', strings: ['test-text'] }], response[:json])
@@ -229,7 +376,17 @@ class DNSLookupTest < ActiveSupport::TestCase
     { json: remove_dynamic(response.dig(:json, :answer)), zone: response[:zone] }
   end
 
+  # For answers no live server can be counted on to keep giving.
+  def with_dns_response(response)
+    resolver = Object.new
+    resolver.define_singleton_method(:query) { |*| response.call }
+    Dnsruby::Resolver.define_singleton_method(:new) { |*| resolver }
+    yield
+  ensure
+    Dnsruby::Resolver.singleton_class.remove_method(:new)
+  end
+
   def remove_dynamic(fields)
-    fields.map { |answer| answer.except(:ttl, :serial) }
+    fields.map { |answer| answer.except(:owner, :ttl, :serial) }
   end
 end

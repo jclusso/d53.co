@@ -28,4 +28,39 @@
 #       enabled: "ON"
 
 en:
-  hello: "Hello world"
+  queries:
+    states:
+      no_records:
+        title: "No %{type} records"
+        body: "%{domain} exists, but it has no %{type} records."
+      unknown:
+        title: "No %{type} records"
+        body: "The server returned no %{type} records for %{domain}."
+      alias_without_records:
+        title: "No %{type} records"
+        body: "%{domain} is an alias for %{target}, which has no %{type} records."
+      unsupported_records:
+        title: "Nothing to show here"
+        body: "The server answered with record types this view can't show. The Zone tab has the full response."
+      nxdomain:
+        title: "This name doesn't exist"
+        body: "There are no DNS records of any type for %{domain}. Check the spelling, or whether the domain is still registered."
+      broken_alias:
+        title: "This alias is broken"
+        body: "%{domain} is an alias for %{target}, which doesn't exist."
+      servfail:
+        title: "The lookup failed"
+        body: "%{server} couldn't get an answer for %{domain}. This usually means the domain's own nameservers are down or misconfigured."
+      timeout:
+        title: "No response"
+        body: "%{server} (%{server_ip}) didn't answer in time. Try again, or try another server."
+      notimp:
+        title: "Not supported by this server"
+        body: "%{server} doesn't answer %{type} lookups. Try a specific record type, or another server."
+      refused:
+        title: "The server refused"
+        body: "%{server} declined to answer this lookup. Try another server."
+      error:
+        title: "The lookup failed"
+        body: "%{server} returned an error for %{domain}. Try again, or try another server."
+    service_name_html: "%{type} records live at a service name such as <code>%{example}</code>, not at the domain itself."

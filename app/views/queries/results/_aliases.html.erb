@@ -1,0 +1,16 @@
+<section class="space-y-2">
+  <h3 class="text-lime-500 font-semibold">Alias chain (CNAME)</h3>
+  <ol class="space-y-2">
+    <li class="wrap-anywhere"><%= answer.aliases.first.owner %></li>
+    <% answer.aliases.each do |record| %>
+      <% target, ttl = record.fields %>
+      <li class="flex items-start gap-2">
+        <span class="text-neutral-400"><span aria-hidden="true">&rarr;</span><span class="sr-only">points to</span></span>
+        <div class="min-w-0 grow sm:flex justify-between gap-4">
+          <%= render 'queries/results/field', field: target, server: answer.server %>
+          <%= render 'queries/results/field', field: ttl, server: answer.server %>
+        </div>
+      </li>
+    <% end %>
+  </ol>
+</section>

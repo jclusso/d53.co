@@ -1,0 +1,35 @@
+<%# Stacked types turn each row into a block of labelled lines on a phone, which
+    drops the table's built-in semantics, so the roles are spelled out. %>
+<% stacked = records.first.stacked? %>
+<table role="table" class="<%= class_names('w-full text-left', 'max-sm:block' => stacked) %>">
+  <caption class="<%= heading ? 'pb-1 text-left text-lime-500 font-semibold' : 'sr-only' %>">
+    <%= render 'queries/results/heading', type: type, owner: records.first.owner %>
+  </caption>
+  <thead role="rowgroup" class="<%= 'max-sm:sr-only' if stacked %>">
+    <tr role="row" class="border-b border-neutral-700">
+      <% records.first.fields.each do |field| %>
+        <th role="columnheader" scope="col" class="py-2 pr-4 last:pr-0 font-medium text-neutral-400"><%= field.label %></th>
+      <% end %>
+    </tr>
+  </thead>
+  <tbody role="rowgroup" class="<%= class_names('divide-y divide-neutral-800', 'max-sm:block' => stacked) %>">
+    <% records.each do |record| %>
+      <tr role="row" class="<%= 'max-sm:block max-sm:py-2' if stacked %>">
+        <% record.fields.each do |field| %>
+          <td role="cell" class="<%= class_names(
+            'align-top sm:py-2 sm:pr-4 sm:last:pr-0',
+            'sm:w-px sm:whitespace-nowrap' => field.format != :text,
+            'max-sm:flex max-sm:gap-3 max-sm:py-1' => stacked,
+            'max-sm:py-2 max-sm:pr-3 max-sm:last:pr-0' => !stacked,
+            'max-sm:w-px max-sm:whitespace-nowrap' => !stacked && field.format != :text
+          ) %>">
+            <% if stacked && (type != 'TXT' || field.format == :duration) %>
+              <span aria-hidden="true" class="<%= class_names('sm:hidden shrink-0 text-neutral-400', 'w-22' => type != 'TXT') %>"><%= field.label %></span>
+            <% end %>
+            <%= render 'queries/results/field', field: field, server: answer.server %>
+          </td>
+        <% end %>
+      </tr>
+    <% end %>
+  </tbody>
+</table>

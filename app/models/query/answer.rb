@@ -1,0 +1,97 @@
+# Reads a query's stored results for display. The oldest queries stored a bare
+# list of records, then a hash of `status` and `answer`, and now that hash sits
+# under `json` next to the `zone` text.
+class Query::Answer
+  attr_reader :query
+
+  delegate :domain, :type, :server, :server_ip, to: :query
+
+  def initialize(query)
+    @query = query
+    @results = query.results.is_a?(Hash) ? query.results : {}
+    @json = @results['json'] || query.results
+  end
+
+  def json
+    JSON.pretty_generate(@json)
+  end
+
+  def zone
+    @results['zone']
+  end
+
+  def status
+    return if @json.is_a?(Array)
+
+    @json['status'] == 'NOT IMPLEMENTED' ? 'NOTIMP' : @json['status']
+  end
+
+  def records
+    @records ||= begin
+      owner = domain
+      raw_records.map do |attributes|
+        attributes = { 'type' => type, 'owner' => owner }.merge(attributes)
+        owner = attributes['name'] if attributes['type'] == 'CNAME'
+        Query::Record.new(attributes)
+      end
+    end
+  end
+
+  # The CNAME records a server followed to answer a lookup for another type.
+  def aliases
+    type == 'CNAME' ? [] : records.select { |record| record.type == 'CNAME' }
+  end
+
+  # Where the aliases end up.
+  def alias_target
+    aliases.last&.target
+  end
+
+  def groups
+    (records - aliases).group_by(&:type).transform_values do |group|
+      group.sort_by.with_index { |record, index| [record.sort_key, index] }
+    end
+  end
+
+  # What to explain to the visitor, or nil when the records speak for themselves.
+  def state
+    case status
+    when nil, 'NOERROR'
+      empty_state if groups.empty?
+    when 'NXDOMAIN'
+      aliases.any? ? :broken_alias : :nxdomain
+    when 'SERVFAIL', 'TIMEOUT', 'NOTIMP', 'REFUSED'
+      status.downcase.to_sym
+    else
+      :error
+    end
+  end
+
+  # SRV and TLSA records only exist at names like `_sip._tcp.example.com`.
+  def needs_service_name?
+    %w[SRV TLSA].include?(type) && !domain.start_with?('_') &&
+      %i[no_records nxdomain].include?(state)
+  end
+
+  # The lookup is flagged on any SERVFAIL, but it's only a DNSSEC problem when
+  # the server could answer once validation was turned off.
+  def dnssec_failed?
+    query.dnssec_failed? && %w[NOERROR NXDOMAIN].include?(status)
+  end
+
+  private
+
+  def raw_records
+    (@json.is_a?(Array) ? @json : @json['answer']) || []
+  end
+
+  def empty_state
+    if aliases.any?
+      :alias_without_records
+    elsif @json.is_a?(Hash) && @json['answer']
+      :unsupported_records
+    else
+      status ? :no_records : :unknown
+    end
+  end
+end

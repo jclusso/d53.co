@@ -1,6 +1,8 @@
 class QueriesController < ApplicationController
   include LimitsLookups
 
+  VIEWS = %w[table json zone].freeze
+
   before_action :set_query, only: :show
   before_action :set_owned_query, only: :destroy
 
@@ -12,7 +14,10 @@ class QueriesController < ApplicationController
   end
 
   def show
-    @view = params[:view] || session[:last_query_view] || 'json'
+    @answer = @query.answer
+    @view = [params[:view], session[:last_query_view]].find do |view|
+      VIEWS.include?(view)
+    end || VIEWS.first
     session[:last_query_view] = @view
   end
 

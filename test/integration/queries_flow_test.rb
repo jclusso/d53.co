@@ -10,8 +10,8 @@ class QueriesFlowTest < ActionDispatch::IntegrationTest
       query: { domain: 'MX.testing.d53.co', server: 'Quad9', type: 'mx' }
     }
     follow_redirect!
-    assert_select 'span', text: 'Results'
-    assert_select 'code.language-json', text: /mxv\.testing\.d53\.co/
+    assert_select 'h2', text: 'Results'
+    assert_select 'td a', text: 'mxv.testing.d53.co'
 
     get root_path
     assert_select 'tbody a', text: 'mx.testing.d53.co'
@@ -33,6 +33,13 @@ class QueriesFlowTest < ActionDispatch::IntegrationTest
   test 'a realtime lookup redirects to the results' do
     get '/google/txt/txt.testing.d53.co'
     follow_redirect!
-    assert_select 'code.language-json', text: /test-text/
+    assert_select 'td', text: /test-text/
+  end
+
+  test 'a shortcut works for a type named like a protocol' do
+    get '/https/cloudflare.com'
+    follow_redirect!
+    assert_select 'dt', text: 'Protocols'
+    assert_select 'dd', text: 'h3, h2'
   end
 end

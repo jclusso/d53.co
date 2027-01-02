@@ -32,7 +32,10 @@ class Query < ApplicationRecord
     'AdGuard': '94.140.14.140',
     'Dyn': '216.146.35.35',
   }.freeze
-  TYPES = %w[A AAAA ANY CAA CERT CNAME DNSKEY DS MX NS PTR SOA TXT URI].freeze
+  TYPES = %w[
+    A AAAA ANY CAA CERT CNAME DNSKEY DS HTTPS MX NAPTR NS PTR SOA SRV SSHFP SVCB
+    TLSA TXT URI
+  ].freeze
 
   validates_presence_of :domain, :server, :type
 
@@ -79,6 +82,10 @@ class Query < ApplicationRecord
     self.duration = dns_lookup.duration
     self.dnssec_failed = dns_lookup.dnssec_failed
     self
+  end
+
+  def answer
+    Answer.new(self)
   end
 
   def owned_by?(session_id)
