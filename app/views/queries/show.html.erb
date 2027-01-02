@@ -20,8 +20,8 @@
   </div>
 
   <%= render 'queries/results/dnssec_warning', answer: @answer if @answer.dnssec_failed? %>
-  <%= render 'queries/trace', trace: @answer.trace if @answer.trace %>
   <%= render 'queries/results', query: @query, answer: @answer, view: @view %>
+  <%= render 'queries/trace', trace: @answer.trace if @answer.trace %>
 
   <div class="grid grid-cols-1 gap-3 bg-black p-4 rounded-lg sm:text-lg border-2 border-neutral-800">
     <div class="flex flex-col">

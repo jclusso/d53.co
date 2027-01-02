@@ -33,6 +33,28 @@ module QueriesHelper
     )
   end
 
+  def trace_result_text(step)
+    t(
+      "queries.trace.results.#{step.result}",
+      server: "#{step.server} (#{step.address})", name: step.name,
+      type: step.type, target: step.target
+    )
+  end
+
+  def trace_problem_text(step, problem)
+    t("queries.trace.problems.#{problem}", zone: zone_label(step.zone))
+  end
+
+  def trace_failure_text(step, failure)
+    address = failure.to_h[:address]
+    server = address ? "#{failure.server} (#{address})" : failure.server
+    "#{server} #{trace_problem_text(step, failure.problem)}."
+  end
+
+  def trace_versions_text(step)
+    t("queries.trace.versions.#{step.consistency}", serial: step.serials.first)
+  end
+
   # The root zone's name is a lone dot, which is easy to miss.
   def zone_label(zone)
     zone == '.' ? 'the root' : zone

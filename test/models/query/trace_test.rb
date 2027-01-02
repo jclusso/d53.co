@@ -13,8 +13,9 @@ class Query::TraceTest < ActiveSupport::TestCase
   test 'compares the versions nameservers hold' do
     assert_nil consistency([])
     assert_equal :same, consistency([{ 'serial' => 1 }, { 'serial' => 1 }])
-    assert_equal :same_checked, consistency([{ 'serial' => 1 }, { 'serial' => 1 }], nameservers: 3)
-    assert_equal :problem, consistency([{ 'serial' => 1 }, { 'problem' => 'timeout' }])
+    assert_equal :same_answered, consistency([{ 'serial' => 1 }, { 'serial' => 1 }], nameservers: 3)
+    assert_equal :same_answered, consistency([{ 'serial' => 1 }, { 'problem' => 'timeout' }])
+    assert_nil consistency([{ 'problem' => 'timeout' }])
     assert_equal :different, consistency([{ 'serial' => 1 }, { 'serial' => 2 }])
   end
 
@@ -22,10 +23,25 @@ class Query::TraceTest < ActiveSupport::TestCase
     assert_nil queries(:one).answer.trace
   end
 
+  test 'lists a failed nameserver once' do
+    step = step(
+      'failures' => [{ 'server' => 'a', 'problem' => 'timeout' }],
+      'versions' => [
+        { 'server' => 'a', 'problem' => 'timeout' }, { 'server' => 'b', 'problem' => 'refused' },
+        { 'server' => 'c', 'serial' => 1 }
+      ]
+    )
+    assert_equal ['b'], step.version_failures.map(&:server)
+  end
+
   private
 
+  def step(attributes)
+    defaults = { 'name' => 'a', 'zone' => 'a', 'nameservers' => ['ns'] }
+    Query::Trace.new([defaults.merge(attributes)], type: 'A').steps.first
+  end
+
   def consistency(versions, nameservers: 2)
-    step = { 'name' => 'a', 'zone' => 'a', 'nameservers' => ['ns'] * nameservers, 'versions' => versions }
-    Query::Trace.new([step], type: 'A').steps.first.consistency
+    step('nameservers' => ['ns'] * nameservers, 'versions' => versions).consistency
   end
 end

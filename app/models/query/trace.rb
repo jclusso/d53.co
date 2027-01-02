@@ -39,13 +39,28 @@ class Query::Trace
 
     def serials = versions.filter_map(&:serial).uniq
 
+    # Nameservers that failed when asked for their version, leaving out the ones
+    # already known to have failed.
+    def version_failures
+      failed = failures.map(&:server)
+      versions.select(&:problem).reject { |version| failed.include?(version.server) }
+    end
+
     # How the nameservers compare, or nil when there is nothing to compare.
     def consistency
-      return if versions.empty?
+      return if serials.empty?
       return :different if serials.many?
-      return :problem if versions.any?(&:problem)
 
-      versions.size == nameservers.size ? :same : :same_checked
+      versions.count(&:serial) == nameservers.size ? :same : :same_answered
+    end
+
+    # Part of the public API's JSON, so only add to it.
+    def as_json(*)
+      {
+        name: name, zone: zone, nameservers: nameservers, server: server,
+        address: address, duration: duration, result: result, target: target,
+        failures: failures.map(&:to_h), versions: versions.map(&:to_h)
+      }.as_json
     end
   end
 

@@ -1,5 +1,6 @@
 class QueriesController < ApplicationController
   include LimitsLookups
+  include RunsTraces
 
   VIEWS = %w[table json zone].freeze
 
@@ -49,6 +50,10 @@ class QueriesController < ApplicationController
 
   def set_owned_query
     @query = Query.for_session(session.id.to_s).find(params[:id])
+  end
+
+  def requested_server
+    query_params[:server]
   end
 
   def query_params

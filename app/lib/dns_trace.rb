@@ -13,6 +13,13 @@ class DNSTrace < DNSLookup
     end
   end
 
+  # Another trace is running, and this one wasn't started.
+  class Busy < StandardError; end
+
+  # A trace can hold a web thread for seconds, and there are only a few in each
+  # process, so traces run one at a time and never wait.
+  RUNNING = Mutex.new
+
   MAX_STEPS = 20
   MAX_ALIASES = 10
   # Addresses to try before giving up on a zone.
@@ -28,7 +35,19 @@ class DNSTrace < DNSLookup
     super(nil)
   end
 
-  def run(domain, type)
+  def run(...)
+    raise Busy unless RUNNING.try_lock
+
+    begin
+      run_trace(...)
+    ensure
+      RUNNING.unlock
+    end
+  end
+
+  private
+
+  def run_trace(domain, type)
     start_time = Time.monotonic_now
     @type = type
     @client = Client.new
@@ -58,8 +77,6 @@ class DNSTrace < DNSLookup
   ensure
     @duration = (Time.monotonic_now - start_time) * 1000
   end
-
-  private
 
   # Aliases can point anywhere, so each one starts again from the closest zone
   # already found.

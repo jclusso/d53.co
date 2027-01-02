@@ -9,3 +9,18 @@
 <% answer.text_lines.each do |line| %>
 <%= line %>
 <% end %>
+<% answer.trace&.steps&.each do |step| %>
+; Trace: <%= zone_label(step.zone) %><%= " (#{step.duration} ms)" if step.duration %>
+<% step.failures.each do |failure| %>
+;   <%= trace_failure_text(step, failure) %>
+<% end %>
+<% if step.result %>
+;   <%= trace_result_text(step) %>
+<% end %>
+<% step.version_failures.each do |failure| %>
+;   <%= trace_failure_text(step, failure) %>
+<% end %>
+<% if step.consistency %>
+;   <%= trace_versions_text(step) %>
+<% end %>
+<% end %>

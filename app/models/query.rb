@@ -44,13 +44,17 @@ class Query < ApplicationRecord
   MAX_LABEL_LENGTH = 63
 
   validates_presence_of :domain
-  validates_presence_of :server, message: "must be one of #{SERVERS.keys.to_sentence(last_word_connector: ' or ')}"
+  validates_presence_of :server, message: "must be one of #{SERVER_NAMES.to_sentence(last_word_connector: ' or ')}"
   validates_presence_of :type, message: "must be one of #{TYPES.to_sentence(last_word_connector: ' or ')}"
   validate :domain_is_a_dns_name, if: -> { domain.present? }
 
   scope :for_session, ->(session_id) {
     session_id.present? ? where(session_id: session_id) : none
   }
+
+  def self.authoritative?(server)
+    server.to_s.casecmp?(AUTHORITATIVE)
+  end
 
   def domain=(value)
     return unless value.present?
@@ -91,7 +95,7 @@ class Query < ApplicationRecord
   end
 
   def authoritative?
-    server == AUTHORITATIVE
+    self.class.authoritative?(server)
   end
 
   def do_dns_lookup!

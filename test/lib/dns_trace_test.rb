@@ -371,6 +371,20 @@ class DNSTraceTest < ActiveSupport::TestCase
     end
   end
 
+  test 'runs one at a time and never waits' do
+    with_dns_servers(ROOT => ->(*) { assert_raises(DNSTrace::Busy) { trace } && answer('www.example.com', 'A') }) do |dns|
+      assert_equal 'NOERROR', trace[:json][:status]
+      assert_equal 1, dns.asked.size
+    end
+  end
+
+  test 'lets the next trace run after an error' do
+    with_dns_servers(ROOT => ->(*) { raise ArgumentError }) do
+      2.times { assert_raises(ArgumentError) { trace } }
+    end
+    refute_predicate DNSTrace::RUNNING, :locked?
+  end
+
   test 'records the duration' do
     lookup = DNSTrace.new
     with_dns_servers({}) { lookup.run('example.com', 'A') }

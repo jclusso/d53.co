@@ -15,9 +15,10 @@ class Query::Answer
   # The public API's JSON. People build on this shape, so only add to it.
   def as_json(*)
     {
-      domain: domain, type: type, server: server, from: server_ip,
+      domain: domain, type: type, server: server, from: from,
       duration: query.duration, status: status,
-      dnssec_failed: dnssec_failed?, answer: raw_records
+      dnssec_failed: dnssec_failed?, answer: raw_records,
+      **(trace ? { stopped: stopped, trace: trace.steps } : {})
     }.as_json
   end
 
@@ -38,6 +39,16 @@ class Query::Answer
     return if @json.is_a?(Array)
 
     @json['status'] == 'NOT IMPLEMENTED' ? 'NOTIMP' : @json['status']
+  end
+
+  # The address that answered. A trace only knows it once it's done.
+  def from
+    server_ip || (@json['from'] if trace)
+  end
+
+  # Why a trace ended early, or nil when it got an answer.
+  def stopped
+    @json['stopped'] if trace
   end
 
   # The steps an authoritative lookup took, or nil for any other.
@@ -86,7 +97,7 @@ class Query::Answer
     when 'SERVFAIL', 'TIMEOUT', 'NOTIMP', 'REFUSED'
       status.downcase.to_sym
     when 'INCOMPLETE'
-      @json['stopped'].to_sym
+      stopped.to_sym
     else
       :error
     end

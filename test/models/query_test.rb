@@ -150,7 +150,7 @@ class QueryTest < ActiveSupport::TestCase
     query = Query.new
     refute query.valid?
     assert_includes query.errors[:domain], "can't be blank"
-    assert_match(/\Amust be one of Cloudflare, .* or Dyn\z/, query.errors[:server].sole)
+    assert_match(/\Amust be one of Cloudflare, .* or Authoritative\z/, query.errors[:server].sole)
     assert_match(/\Amust be one of A, .* or URI\z/, query.errors[:type].sole)
   end
 
