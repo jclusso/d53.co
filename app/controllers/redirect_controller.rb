@@ -2,7 +2,7 @@ class RedirectController < ApplicationController
   def create
     query = Query.new(params.permit(:server, :type, :domain_name))
     query.server ||= 'Cloudflare'
-    query.session_id = session.id.to_s
+    query.session_id = ensure_session_id
 
     if query.valid?
       query.do_dns_lookup!

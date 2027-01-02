@@ -72,6 +72,31 @@ class RedirectControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test 'should 404 when the domain is invalid' do
+    assert_no_difference('Query.count') do
+      ["#{'a' * 70}.com", 'a..b', '%00.com'].each do |domain|
+        get "/a/#{domain}"
+        assert_response :not_found, domain
+      end
+    end
+  end
+
+  test 'should strip a port from the domain' do
+    get "/a/#{@domain}:443"
+    assert_redirected_to query_path(new_query)
+  end
+
+  test 'should store the session on the first visit' do
+    get "/a/#{@domain}"
+    assert new_query.session_id.present?
+
+    follow_redirect!
+    assert_select 'button', text: 'Remove'
+
+    get root_path
+    assert_select 'tbody a', text: @domain
+  end
+
   private
 
   def new_query

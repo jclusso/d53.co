@@ -93,6 +93,32 @@ class QueriesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_content
     assert_select 'form[action=?]', queries_path
+    assert_select 'form p', text: "Domain can't be blank"
+  end
+
+  test 'create shows why a domain is invalid' do
+    {
+      '.' => "Domain can't be blank",
+      'a..b' => "Domain can't have an empty label",
+      "#{'a' * 70}.com" => "Domain can't have a label over 63 characters"
+    }.each do |domain, message|
+      assert_no_difference('Query.count') do
+        post queries_url, params: {
+          query: { domain: domain, server: 'Cloudflare', type: 'A' }
+        }
+      end
+
+      assert_response :unprocessable_content
+      assert_select 'form p', text: message
+    end
+  end
+
+  test 'create stores the session on the first visit' do
+    post queries_url, params: {
+      query: { domain: 'a.testing.d53.co', server: 'Cloudflare', type: 'A' }
+    }
+    follow_redirect!
+    assert_select 'button', text: 'Remove'
   end
 
   test 'should show query' do
