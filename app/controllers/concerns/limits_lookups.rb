@@ -8,13 +8,28 @@ module LimitsLookups
   LIMIT = 100
   PERIOD = 1.minute
 
+  # Rails counts requests, so this counts the lookups the current one asks for.
+  class Budget < ActiveSupport::CurrentAttributes
+    attribute :cost, default: 1
+
+    def increment(key, _amount, **)
+      STORE.increment(key, cost, **)
+    end
+  end
+
   included do
-    rate_limit to: LIMIT, within: PERIOD, only: :create, store: STORE,
+    before_action(only: :create) { Budget.cost = lookup_cost }
+    rate_limit to: LIMIT, within: PERIOD, only: :create, store: Budget,
                scope: 'lookups', by: -> { ClientAddress.new(request).to_s },
                with: :too_many_lookups
   end
 
   private
+
+  # Override for a request that can ask for several lookups.
+  def lookup_cost
+    1
+  end
 
   def too_many_lookups
     response.headers['Retry-After'] = PERIOD.to_i.to_s

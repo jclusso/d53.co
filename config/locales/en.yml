@@ -66,3 +66,7 @@ en:
     service_name_html: "%{type} records live at a service name such as <code>%{example}</code>, not at the domain itself."
     dnssec_failed_text: "This domain failed DNSSEC validation (SERVFAIL). %{server} refused to answer, so this was fetched with validation turned off."
     unsupported_records_text: "The server only answered with record types that can't be shown here."
+    overviews:
+      empty: "%{domain} has none of these records."
+      alias: "%{target} has no other records of these types."
+      none_text: "No %{types} records."

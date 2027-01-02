@@ -13,13 +13,15 @@ Rails.application.routes.draw do
   root 'queries#index'
   resources :queries, only: %i[index create show destroy]
 
+  resources :overviews, only: %i[show destroy]
+
   resource :api_guide, only: :show, path: 'api'
 
   domain_name = /([^\/]+?)(?=\.json|\.html|$|\/)/
   get '(:server)/:type/:domain_name' => 'redirect#create',
       constraints: {
         server: Regexp.new(Query::SERVERS.keys.join('|'), 'i'),
-        type: Regexp.new(Query::TYPES.join('|'), 'i'),
+        type: Regexp.new([Search::ALL, *Query::TYPES].join('|'), 'i'),
         domain_name: domain_name
       }, as: :redirect
 

@@ -1,13 +1,13 @@
-<%= form_with(model: @query, html: { class: 'grid gap-3' }, url: queries_path, method: :post) do |form| %>
+<%= form_with(model: @search, scope: :query, html: { class: 'grid gap-3' }, url: queries_path, method: :post) do |form| %>
   <%= form.text_field :domain, class: 'form-field__input w-full', label: false, placeholder: 'd53.co',
     required: true, autocomplete: "off", autocorrect: "off",
-    autocapitalize: "off", spellcheck: "false", autofocus: @query&.domain.blank? %>
-  <% @query.errors.full_messages_for(:domain).each do |message| %>
+    autocapitalize: "off", spellcheck: "false", autofocus: @search.domain.blank? %>
+  <% @search.errors.full_messages_for(:domain).each do |message| %>
     <p class="text-sm text-rose-400"><%= message %></p>
   <% end %>
-  <div class="grid grid-cols-5 sm:grid-cols-3 gap-3">
-    <%= form.select :type, Query::TYPES, {}, { class: 'form-field__input col-span-2 sm:col-span-1' } %>
-    <%= form.select :server, Query::SERVERS.keys, {}, { class: 'form-field__input col-span-3 sm:col-span-2' } %>
+  <div class="grid sm:grid-cols-3 gap-3">
+    <%= form.select :type, [['All records', Search::ALL], *Query::TYPES], {}, { class: 'form-field__input' } %>
+    <%= form.select :server, Query::SERVERS.keys, {}, { class: 'form-field__input sm:col-span-2' } %>
   </div>
   <%= form.submit 'Search' %>
 <% end %>

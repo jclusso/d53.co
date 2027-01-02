@@ -7,13 +7,14 @@ class QueriesController < ApplicationController
   before_action :set_owned_query, only: :destroy
 
   def index
-    @queries = Query.for_session(session.id.to_s).order(created_at: :desc)
-
-    @query = Query.new(@queries.first&.slice(:type, :server))
-    @limit = params[:limit].to_i.clamp(25, 500)
+    @recent = SessionHistory.recent(
+      session.id.to_s, limit: params[:limit].to_i.clamp(25, 500)
+    )
+    @search = Search.after(@recent)
   end
 
   def show
+    @search = Search.new(@query.slice(:domain, :type, :server))
     @answer = @query.answer
     @view = [params[:view], session[:query_view]].find do |view|
       VIEWS.include?(view)
@@ -22,14 +23,10 @@ class QueriesController < ApplicationController
   end
 
   def create
-    @query = Query.new(query_params)
-    @query.session_id = ensure_session_id
+    search.session_id = ensure_session_id
 
-    if @query.valid?
-      @query.do_dns_lookup!
-      @query.save
-
-      redirect_to @query
+    if (result = search.run)
+      redirect_to result
     else
       render :index, status: :unprocessable_entity
     end
@@ -48,10 +45,14 @@ class QueriesController < ApplicationController
   end
 
   def set_owned_query
-    @query = Query.for_session(session.id.to_s).find(params[:id])
+    @query = Query.ungrouped.for_session(session.id.to_s).find(params[:id])
   end
 
-  def query_params
-    params.require(:query).permit(:domain, :type, :server)
+  def search
+    @search ||= Search.new(params.require(:query).permit(:domain, :type, :server))
+  end
+
+  def lookup_cost
+    search.cost
   end
 end

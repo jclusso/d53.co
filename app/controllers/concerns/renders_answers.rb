@@ -22,8 +22,8 @@ module RendersAnswers
     if lookup_format.json?
       render_api_json(answer.as_json)
     else
-      render 'application/answer', formats: :text, layout: false,
-                                   locals: { answer: answer }
+      render "#{answer.is_a?(QueryGroup) ? answer.model_name.plural : 'application'}/answer",
+             formats: :text, layout: false, locals: { answer: answer }
     end
   end
 
@@ -46,8 +46,8 @@ module RendersAnswers
     return super unless api_request?
 
     render_api_error(
-      "You can run #{LimitsLookups::LIMIT} lookups a minute. Wait a minute, " \
-      'then try again.', status: :too_many_requests
+      "You can run #{LimitsLookups::LIMIT} lookups a minute, and looking up " \
+      'several at once counts each one. Wait a minute, then try again.', status: :too_many_requests
     )
   end
 end

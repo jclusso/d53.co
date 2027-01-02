@@ -1,0 +1,5 @@
+<% answer.groups.each do |type, records| %>
+  <%= render "queries/results/#{records.first.detailed? ? 'details' : 'rows'}",
+    answer: answer, type: type, records: records,
+    heading: heading %>
+<% end %>

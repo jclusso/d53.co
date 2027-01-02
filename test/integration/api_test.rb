@@ -140,6 +140,48 @@ class ApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'all records come back as single lookups in json' do
+    get '/all/d53.co?format=json'
+    assert_response :success
+    all = response.parsed_body
+    assert_equal %w[domain type server duration answers], all.keys
+    assert_equal %w[d53.co All Cloudflare], all.values_at('domain', 'type', 'server')
+    assert_equal Overview::TYPES, all['answers'].pluck('type')
+    assert_nil Overview.last.session_id
+
+    get '/ns/d53.co?format=json'
+    assert_equal(
+      response.parsed_body.except('duration'),
+      all['answers'].find { |answer| answer['type'] == 'NS' }.except('duration')
+    )
+  end
+
+  test 'all records are listed in text with the problems first' do
+    respond = ->(type, _) {
+      raise Dnsruby::ResolvTimeout if %w[MX TXT].include?(type)
+
+      cname = 'www.d53.co. 300 IN CNAME d53.co.'
+      dns_answer('www.d53.co', type, cname, *('d53.co. 60 IN A 1.2.3.4' if type == 'A'))
+    }
+    with_dns_response(respond) { get '/all/www.d53.co', headers: CURL }
+
+    assert_equal 'text/plain', response.media_type
+    empty, timeout, *records = body.lines(chomp: true)
+    assert_equal '; No AAAA, NS, SOA, CAA, HTTPS or DS records.', empty
+    assert_match(/\A; MX and TXT: TIMEOUT: Cloudflare \(1\.1\.1\.1\)/, timeout)
+    assert_equal(
+      ["www.d53.co\t300\tCNAME\td53.co", "d53.co\t60\tA\t1.2.3.4"], records
+    )
+  end
+
+  test 'all records of a name that does not exist say so once' do
+    respond = -> {
+      raise Dnsruby::NXDomain.new.tap { _1.response = dns_answer('d53.co', 'A') }
+    }
+    with_dns_response(respond) { get '/all/d53.co', headers: CURL }
+    assert_match(/\A; NXDOMAIN: There are no DNS records .*\n\z/, body)
+  end
+
   test 'no format is cached' do
     [{}, CURL, { 'Accept' => 'application/json' }].each do |headers|
       get '/a/a.testing.d53.co', headers: headers

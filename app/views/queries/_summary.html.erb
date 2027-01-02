@@ -1,0 +1,18 @@
+<div class="grid grid-cols-[1fr_auto] sm:grid-cols-4 gap-3 bg-black p-4 rounded-lg sm:text-lg border-2 border-neutral-800">
+  <div class="flex flex-col sm:col-span-3 min-w-0">
+    <span class="text-lime-500 font-semibold">Domain</span>
+    <span class="wrap-anywhere"><%= lookup.domain %></span>
+  </div>
+  <div class="flex flex-col">
+    <span class="text-lime-500 font-semibold">Type</span>
+    <span><%= lookup.type %></span>
+  </div>
+  <div class="flex flex-col sm:col-span-3">
+    <span class="text-lime-500 font-semibold">Server</span>
+    <span><%= lookup.server %></span>
+  </div>
+  <div class="flex flex-col">
+    <span class="text-lime-500 font-semibold">Duration</span>
+    <span><%= lookup.duration_ms %></span>
+  </div>
+</div>

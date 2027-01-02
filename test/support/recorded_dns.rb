@@ -3,6 +3,9 @@
 # the live servers and rewrite the recordings. They live outside
 # `test/fixtures` because `fixtures :all` loads every YAML file there.
 module RecordedDNS
+  # Not a StandardError, so that code handling a failed lookup doesn't hide it.
+  class MissingRecording < ScriptError; end
+
   DIR = Rails.root.join('test/dns_recordings')
 
   def self.path(server, message)
@@ -34,7 +37,8 @@ module RecordedDNS
 
   def self.replay(path)
     unless path.exist?
-      raise "No DNS recording at #{path.relative_path_from(Rails.root)}. " \
+      raise MissingRecording,
+            "No DNS recording at #{path.relative_path_from(Rails.root)}. " \
             'Run the test with RECORD_DNS=1 to record it.'
     end
 

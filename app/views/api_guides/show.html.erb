@@ -25,7 +25,7 @@
     <%= render 'example', code: "curl -s 'https://d53.co/mx/google.com?format=text' | cut -sf4",
       output: '10 smtp.google.com' %>
     <p>
-      Lines starting with <code>;</code> explain a problem and have no tabs, so
+      Lines starting with <code>;</code> are notes, such as a name that doesn't exist. They have no tabs, so
       <code>cut -s</code> skips them. Control characters are written as <code>\DDD</code>.
     </p>
   </section>
@@ -74,6 +74,28 @@
       <code>text/plain</code> or <code>application/json</code>. Without either, curl, Wget,
       HTTPie, xh and PowerShell get text. Everything else is sent to the results page.
     </p>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-xl text-lime-500 font-semibold">All records</h2>
+    <p>
+      Use <code>all</code> as the type to look up <%= Overview::TYPES.to_sentence %> together,
+      or PTR for an IP address. It counts as <%= Overview::TYPES.size %> lookups.
+    </p>
+    <%= render 'example', code: "curl 'https://d53.co/all/google.com?format=json'", output: <<~JSON.chomp %>
+      {
+        "domain": "google.com",
+        "type": "All",
+        "server": "Cloudflare",
+        "duration": 31,
+        "answers": [...]
+      }
+    JSON
+    <%= render 'fields', fields: {
+      'duration' => 'How long all the lookups took together, in milliseconds.',
+      'answers' => 'One result for each type, in the same form as a single lookup.'
+    } %>
+    <p>In text, types without records share one line starting with <code>;</code>.</p>
   </section>
 
   <section class="space-y-3">

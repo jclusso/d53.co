@@ -1,0 +1,59 @@
+<% content_for :title, @overview.title %>
+<div class="space-y-8">
+  <%= render 'queries/form' %>
+  <%= render 'queries/summary', lookup: @overview %>
+
+  <% if @overview.dnssec_failure %>
+    <%= render 'queries/results/dnssec_warning', answer: @overview.dnssec_failure %>
+  <% end %>
+
+  <section class="bg-black p-4 rounded-lg sm:text-lg border-2 border-neutral-800">
+    <h2 class="text-lime-500 font-semibold">Results</h2>
+    <%= render layout: 'queries/results/copyable' do %>
+      <ul class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <% @overview.answers.each do |answer| %>
+          <%= render 'queries/results/tile', answer: answer, name: answer.type,
+            note: record_count(answer), anchor: overview_anchor(answer) %>
+        <% end %>
+      </ul>
+
+      <% if (aliased = @overview.aliased_answer) %>
+        <% cname = @overview.answers.find { |answer| answer.type == 'CNAME' } || aliased %>
+        <div id="cname" tabindex="-1" class="scroll-mt-4 outline-none">
+          <%= render 'queries/results/aliases', answer: aliased,
+            full_response: render('queries/results/full_response', query: cname.query) %>
+        </div>
+      <% end %>
+      <% @overview.answers_with_records.each do |answer| %>
+        <section id="<%= answer.type.downcase %>" tabindex="-1" class="scroll-mt-4 outline-none space-y-2">
+          <div class="flex justify-between gap-4">
+            <h3 class="text-lime-500 font-semibold">
+              <%= render 'queries/results/heading', type: answer.type, owner: answer.groups.values.first.first.owner %>
+            </h3>
+            <%= render 'queries/results/full_response', query: answer.query %>
+          </div>
+          <%= render 'queries/results/groups', answer: answer, heading: false %>
+        </section>
+      <% end %>
+
+      <% if @overview.answers_with_records.none? %>
+        <% if (nonexistent = @overview.nonexistent_answer) %>
+          <%= render 'queries/results/state', answer: nonexistent %>
+        <% elsif @overview.failures.empty? %>
+          <p class="text-neutral-300 wrap-anywhere"><%= t("queries.overviews.#{aliased ? 'alias' : 'empty'}", domain: @overview.domain, target: aliased&.alias_target) %></p>
+        <% end %>
+      <% end %>
+
+      <% @overview.failures.each do |state, answers| %>
+        <section id="failed-<%= state %>" tabindex="-1" class="scroll-mt-4 outline-none p-4 rounded-lg border border-amber-400 space-y-1">
+          <h3 class="text-amber-400 font-semibold">No answer for <%= lookup_links(answers, :type) %></h3>
+          <%= render 'queries/results/state', answer: answers.first %>
+        </section>
+      <% end %>
+    <% end %>
+  </section>
+
+  <%= render 'queries/links', lookup: @overview, realtime_url: redirect_url(@overview.redirect_params) %>
+</div>
+
+<%= render 'queries/provenance', lookup: @overview, removable: true %>

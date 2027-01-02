@@ -6,18 +6,13 @@ class RedirectController < ApplicationController
   prepend_before_action :refuse_prefetch
 
   def create
-    query = Query.new(params.permit(:server, :type, :domain_name))
-    query.server ||= 'Cloudflare' unless params[:server]
-    query.session_id = ensure_session_id unless api_request?
+    search.session_id = ensure_session_id unless api_request?
 
-    if query.valid?
-      query.do_dns_lookup!
-      query.save
-
-      api_request? ? render_answer(query.answer) : redirect_to(query_path(query))
+    if (result = search.run)
+      api_request? ? render_answer(result.answer) : redirect_to(result)
     elsif api_request?
       render_api_error(
-        query.errors.full_messages.to_sentence, status: :unprocessable_content
+        search.errors.full_messages.to_sentence, status: :unprocessable_content
       )
     else
       not_found
@@ -25,6 +20,17 @@ class RedirectController < ApplicationController
   end
 
   private
+
+  def search
+    @search ||= Search.new(
+      params.permit(:server, :type, :domain_name).
+        with_defaults(server: 'Cloudflare')
+    )
+  end
+
+  def lookup_cost
+    search.cost
+  end
 
   # A lookup saves a row, so it waits for a real visit. Turbo sends
   # X-Sec-Purpose and browsers send Sec-Purpose, or Purpose in older versions.
