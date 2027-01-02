@@ -49,10 +49,30 @@ class Query::AnswerTest < ActiveSupport::TestCase
     assert_equal 'other.d53.co', answer('NOERROR', [record]).records.first.owner
   end
 
+  test 'aliases are in the order they lead, however they were sent' do
+    links = [%w[b c], %w[a B], %w[c d]].map do |owner, target|
+      ALIAS.merge('owner' => owner, 'name' => target)
+    end
+    answer = answer('NXDOMAIN', links, domain: 'a')
+    assert_equal %w[a b c], answer.aliases.map(&:owner)
+    assert_equal 'd', answer.alias_target
+  end
+
+  test 'aliases that point at each other are listed once' do
+    links = [%w[a b], %w[b a]].map do |owner, target|
+      ALIAS.merge('owner' => owner, 'name' => target)
+    end
+    assert_equal %w[a b], answer('NOERROR', links).aliases.map(&:owner)
+  end
+
   test 'groups split an answer by type and leave out the aliases' do
-    text = { 'type' => 'TXT', 'strings' => ['hi'], 'ttl' => 60 }
-    groups = answer('NOERROR', [ALIAS, ADDRESS, text], type: 'ANY').groups
-    assert_equal %w[A TXT], groups.keys
+    assert_equal %w[A], answer('NOERROR', [ALIAS, ADDRESS]).groups.keys
+  end
+
+  test 'an any lookup shows a cname as a record of its own' do
+    answer = answer('NOERROR', [ALIAS], type: 'ANY')
+    assert_equal %w[CNAME], answer.groups.keys
+    assert_nil answer.state
   end
 
   test 'reads results stored as a status and answer' do

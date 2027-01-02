@@ -37,9 +37,12 @@ class Query::Answer
     end
   end
 
-  # The CNAME records a server followed to answer a lookup for another type.
+  # The CNAME records a server followed to answer a lookup for another type, in
+  # the order it followed them. CNAME and ANY lookups ask for the record itself.
   def aliases
-    type == 'CNAME' ? [] : records.select { |record| record.type == 'CNAME' }
+    return [] if %w[CNAME ANY].include?(type)
+
+    @aliases ||= follow(records.select { |record| record.type == 'CNAME' })
   end
 
   # Where the aliases end up.
@@ -80,6 +83,21 @@ class Query::Answer
   end
 
   private
+
+  # Servers usually send a chain in order but don't have to. It starts at the
+  # one name no other alias points to.
+  def follow(links)
+    by_owner = links.index_by { |link| link.owner.downcase }
+    targets = links.map { |link| link.target.downcase }
+    name = (by_owner.keys - targets).first || by_owner.keys.first
+
+    chain = []
+    while (link = by_owner.delete(name))
+      chain << link
+      name = link.target.downcase
+    end
+    chain + by_owner.values
+  end
 
   def raw_records
     (@json.is_a?(Array) ? @json : @json['answer']) || []

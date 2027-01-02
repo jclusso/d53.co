@@ -68,6 +68,11 @@ class Query::RecordTest < ActiveSupport::TestCase
     assert_equal ['x'], field(https, 'key99').values
   end
 
+  test 'an https alias looks up the same type at its target' do
+    https = record('HTTPS', priority: 0, target: 'cdn.d53.co', params: {})
+    assert_equal 'HTTPS', field(https, 'Target').lookup
+  end
+
   test 'sshfp and tlsa name their numbers' do
     sshfp = record('SSHFP', algorithm: 4, fingerprint_type: 2, fingerprint: 'ab')
     assert_equal 'Ed25519', field(sshfp, 'Algorithm').note

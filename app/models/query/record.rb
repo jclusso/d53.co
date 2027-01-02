@@ -160,7 +160,9 @@ class Query::Record
     [
       plain('Priority', self['priority'], { 0 => 'alias' }),
       name(
-        'Target', self['target'], root: alias_mode ? 'not available' : 'same name'
+        'Target', self['target'],
+        root: alias_mode ? 'not available' : 'same name',
+        lookup: alias_mode ? type : 'A'
       ),
       *self['params'].map { |key, value| service_param(key, value) }
     ]
