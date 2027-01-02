@@ -12,6 +12,17 @@ module QueriesHelper
       map { |unit, count| "#{count} #{unit}" }.join(' ')
   end
 
+  # Servers can return names that can't be looked up here, such as the ones with
+  # a slash in delegated reverse zones. Those get no link.
+  def follow_up_path(type, name, server:)
+    return unless type
+
+    query = Query.new(type: type, domain: name, server: server)
+    return unless query.valid? && query.domain == name.downcase
+
+    redirect_path(query.redirect_params)
+  end
+
   def answer_state_text(answer, key)
     t(
       "queries.states.#{answer.state}.#{key}",

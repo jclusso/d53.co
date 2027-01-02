@@ -53,6 +53,47 @@ class QueryTest < ActiveSupport::TestCase
     assert_equal 'd53.co', query.domain
   end
 
+  test 'domain setter will strip spaces before the protocol' do
+    query = Query.new(domain: "\n https://d53.co/path\t")
+    assert_equal 'd53.co', query.domain
+  end
+
+  test 'domain setter will strip ports, user info, queries, and fragments' do
+    {
+      'google.com:443' => 'google.com',
+      'google.com.:443' => 'google.com',
+      'user@google.com' => 'google.com',
+      'google.com?a=b' => 'google.com',
+      'google.com#a' => 'google.com',
+      'https://user:pass@google.com:443/a@b?c=d#e' => 'google.com',
+      '8.8.4.4:53' => '8.8.4.4',
+      '[2001:4860:4860::8888]:53' => '2001:4860:4860::8888',
+      '[2001:4860:4860::8888]' => '2001:4860:4860::8888'
+    }.each do |value, domain|
+      assert_equal domain, Query.new(domain: value).domain, value
+    end
+  end
+
+  test 'domain setter will strip leading periods' do
+    query = Query.new(domain: '.d53.co')
+    assert_equal 'd53.co', query.domain
+  end
+
+  test 'domain setter will normalize internationalized periods' do
+    query = Query.new(domain: '日本。jp。')
+    assert_equal '日本.jp', query.domain
+  end
+
+  test 'domain setter will combine separate accents' do
+    query = Query.new(domain: "mu\u0308nchen.de")
+    assert_equal 'münchen.de', query.domain
+
+    long_query = Query.new(
+      domain: (["e\u0301" * 26] * 5).join('.'), server: 'Google', type: 'A'
+    )
+    assert long_query.valid?
+  end
+
   test 'server setter will only set known server' do
     query_with_known_server = Query.new(server: 'Cloudflare')
     query_with_unknown_server = Query.new(server: 'Flarecloud')
@@ -109,6 +150,59 @@ class QueryTest < ActiveSupport::TestCase
     assert query.valid?
   end
 
+  test 'is valid with any name DNS allows' do
+    [
+      '_dmarc.google.com', 'münchen.de', 'com', 'd53.co.', '*.google.com',
+      '8.8.4.4', '2001:4860:4860::8888', '::1', "#{'a' * 63}.com",
+      name_of_length(253), "#{name_of_length(253)}."
+    ].each do |domain|
+      query = Query.new(domain: domain, server: 'Google', type: 'A')
+      assert query.valid?, "#{domain}: #{query.errors.full_messages}"
+    end
+  end
+
+  test 'looks up every kind of name' do
+    {
+      '_dmarc.google.com' => 'TXT', 'münchen.de' => 'A', 'com.' => 'NS',
+      '8.8.4.4' => 'PTR', '2001:4860:4860::8888' => 'PTR'
+    }.each do |domain, type|
+      query = Query.new(domain: domain, server: 'Cloudflare', type: type)
+      query.do_dns_lookup!
+      assert_equal 'NOERROR', query.results.dig('json', 'status'), domain
+      refute_empty query.results.dig('json', 'answer'), domain
+    end
+  end
+
+  test 'is invalid when the domain is blank once cleaned' do
+    assert_equal ["can't be blank"], domain_errors('.')
+  end
+
+  test 'is invalid with an empty label' do
+    ['a..b', 'd53.co..', "\u00ad", "a.\u00ad.b"].each do |domain|
+      assert_equal ["can't have an empty label"], domain_errors(domain), domain
+    end
+  end
+
+  test 'is invalid with a label that is too long' do
+    message = "can't have a label over 63 characters"
+    assert_equal [message], domain_errors("#{'a' * 64}.com")
+    # 60 characters, but 66 once encoded
+    assert_equal [message], domain_errors("#{'ü' * 60}.de")
+  end
+
+  test 'is invalid with a domain that is too long' do
+    message = 'is too long (maximum is 253 characters)'
+    assert_equal [message], domain_errors(name_of_length(254))
+    # 199 characters, but over 253 once encoded
+    assert_equal [message], domain_errors((['üaüaüaüaüa' * 2] * 9).join('.') + '.co')
+  end
+
+  test 'is invalid with control characters or backslashes' do
+    ["a\u0000b.com", 'a\.b.com', '＼.com'].each do |domain|
+      assert_equal ['is invalid'], domain_errors(domain), domain
+    end
+  end
+
   test 'for_session scopes to the session' do
     queries(:two).update!(session_id: 'mine')
     assert_equal [queries(:two)], Query.for_session('mine').to_a
@@ -156,5 +250,17 @@ class QueryTest < ActiveSupport::TestCase
     assert_equal '0.0.0.0', query.results.dig('json', 'answer', 0, 'address')
     assert_equal 12, query.duration
     refute query.dnssec_failed
+  end
+
+  private
+
+  def domain_errors(domain)
+    query = Query.new(domain: domain, server: 'Google', type: 'A')
+    query.validate
+    query.errors[:domain]
+  end
+
+  def name_of_length(length)
+    ("#{'a' * 49}." * 5) + ('a' * (length - 250))
   end
 end

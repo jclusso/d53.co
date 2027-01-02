@@ -9,9 +9,8 @@
       </div>
     <% else %>
       <div class="flex items-start gap-2">
-        <% if field.lookup && value.exclude?('/') %>
-          <%= link_to value,
-            redirect_path(server: server.downcase, type: field.lookup.downcase, domain_name: value),
+        <% if (path = follow_up_path(field.lookup, value, server: server)) %>
+          <%= link_to value, path,
             title: "Look up #{field.lookup} records",
             class: 'min-w-0 wrap-anywhere text-lime-400 underline hover:no-underline outline-lime-500 outline-offset-2 focus-visible:outline-2' %>
         <% else %>
