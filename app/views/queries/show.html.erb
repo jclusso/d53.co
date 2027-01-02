@@ -12,4 +12,4 @@
   <%= render 'queries/links', lookup: @query, realtime_url: redirect_url(@query.redirect_params) %>
 </div>
 
-<%= render 'queries/footer', lookup: @query, removable: @query.query_group.nil? %>
+<%= render 'queries/provenance', lookup: @query, removable: @query.query_group.nil? %>

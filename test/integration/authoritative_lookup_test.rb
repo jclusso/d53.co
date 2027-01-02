@@ -188,7 +188,7 @@ class AuthoritativeLookupTest < ActionDispatch::IntegrationTest
     get '/api'
     example = css_select('pre').map(&:text).find { |text| text.include?('"zone"') }
     assert_equal JSON.parse(example).keys, json['trace'].first.keys
-    assert_select 'p', text: /Servers:.*Authoritative/
+    assert_select 'dd', text: /Cloudflare.*Authoritative/
     json['trace'].each { |step| assert_kind_of Array, step['failures'] }
   end
 

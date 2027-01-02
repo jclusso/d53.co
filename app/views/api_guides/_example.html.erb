@@ -1,4 +1,16 @@
-<div class="flex items-start gap-2 bg-black p-3 rounded-lg border-2 border-neutral-800">
-  <pre tabindex="0" class="min-w-0 grow overflow-x-auto text-sm outline-lime-500 outline-offset-4 focus-visible:outline-2"><code><%= code %></code></pre>
-  <%= render 'queries/results/copy', value: code if local_assigns.fetch(:copy, true) %>
+<%# A command to copy, what it prints, or both with the output underneath. %>
+<% pre = 'min-w-0 grow overflow-x-auto text-sm outline-lime-500 outline-offset-4 focus-visible:outline-2' %>
+<div class="bg-black rounded-lg border-2 border-neutral-800 divide-y divide-neutral-800">
+  <% if local_assigns[:code] %>
+    <div class="flex items-start gap-2 p-3">
+      <pre tabindex="0" class="<%= pre %> text-white"><code><%= code %></code></pre>
+      <%# As tall as a line of code, so the taller button can't stretch the box. %>
+      <div class="flex h-5 items-center"><%= render 'queries/results/copy', value: code %></div>
+    </div>
+  <% end %>
+  <% if local_assigns[:output] %>
+    <div class="flex p-3">
+      <pre tabindex="0" class="<%= pre %> text-neutral-400"><code><%= output %></code></pre>
+    </div>
+  <% end %>
 </div>

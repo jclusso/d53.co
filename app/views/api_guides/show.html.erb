@@ -1,53 +1,39 @@
 <% content_for :title, 'API' %>
-<% code = 'text-neutral-100 bg-neutral-800 rounded px-1 wrap-anywhere' %>
-<div data-controller="clipboard" class="mt-6 space-y-10 text-neutral-300">
+<div data-controller="clipboard" class="mt-6 space-y-10 text-neutral-300 [&_:is(p,dd)>code]:rounded [&_:is(p,dd)>code]:bg-neutral-800 [&_:is(p,dd)>code]:px-1 [&_:is(p,dd)>code]:whitespace-nowrap [&_:is(p,dd)>code]:text-neutral-100">
   <p role="status" class="sr-only"><span data-clipboard-target="announcement" hidden>Copied</span></p>
 
   <section class="space-y-3">
     <h1 class="text-3xl text-neutral-200 font-semibold">API</h1>
     <p>Look up DNS records from a terminal or a script. There is no account or key.</p>
-    <%= render 'example', code: 'curl https://d53.co/mx/google.com' %>
-    <%= render 'example', copy: false, code: "google.com\t300\tMX\t10 smtp.google.com" %>
-    <p>The address is the record type, then the domain. To choose the server that answers, put it first. Otherwise Cloudflare does.</p>
-    <%= render 'example', code: 'curl https://d53.co/google/mx/google.com' %>
-    <p><strong class="text-white">Types:</strong> <%= Query::TYPES.join(', ') %></p>
-    <p><strong class="text-white">Servers:</strong> <%= Query::SERVER_NAMES.join(', ') %></p>
-    <p>
-      Authoritative skips every cache. It starts at the root and asks each zone's own
-      nameservers, down to the domain's. It counts as <%= Search::TRACE_COST %> lookups towards the limit,
-      and looks up one type at a time.
-    </p>
-    <%= render 'example', code: 'curl https://d53.co/authoritative/a/google.com' %>
+    <%= render 'example', code: 'curl https://d53.co/mx/google.com',
+      output: "google.com\t300\tMX\t10 smtp.google.com" %>
   </section>
 
   <section class="space-y-3">
-    <h2 class="text-xl text-lime-500 font-semibold">Choose a format</h2>
-    <p>Add <code class="<%= code %>">format</code> to the address. Quote it, because some shells treat the question mark as a wildcard.</p>
-    <%= render 'example', code: "curl 'https://d53.co/mx/google.com?format=json'" %>
-    <%= render 'example', code: "curl 'https://d53.co/mx/google.com?format=text'" %>
-    <p>
-      An <code class="<%= code %>">Accept</code> header of <code class="<%= code %>">application/json</code>
-      or <code class="<%= code %>">text/plain</code> does the same. Without either, curl, Wget,
-      HTTPie, xh and PowerShell get text, and everything else is sent to the results page.
-    </p>
+    <h2 class="text-xl text-lime-500 font-semibold">URL</h2>
+    <%= render 'example', output: 'https://d53.co/server/type/domain' %>
+    <%= render 'fields', fields: {
+      'server' => ['Optional. Cloudflare by default.', Query::SERVER_NAMES.join(', ')],
+      'type' => ['Required.', Query::TYPES.join(', ')],
+      'domain' => 'Required. PTR lookups also take an IP address.'
+    } %>
   </section>
 
   <section class="space-y-3">
     <h2 class="text-xl text-lime-500 font-semibold">Text</h2>
-    <p>Each record is one line, with a tab between its name, TTL in seconds, type and value.</p>
-    <%= render 'example', code: 'curl -s https://d53.co/a/google.com | cut -sf4' %>
+    <p>One record per line: name, TTL in seconds, type and value, with a tab between each.</p>
+    <%= render 'example', code: "curl -s 'https://d53.co/mx/google.com?format=text' | cut -sf4",
+      output: '10 smtp.google.com' %>
     <p>
-      Lines starting with a semicolon explain something, such as a name that doesn't exist.
-      They have no tabs, so <code class="<%= code %>">cut -s</code> skips them.
-      An authoritative lookup lists each step it took the same way, after the records.
-      Control characters inside a value are written as <code class="<%= code %>">\DDD</code>.
-      Use JSON when you need the exact value.
+      Lines starting with <code>;</code> are notes, such as a name that doesn't exist. They have no tabs, so
+      <code>cut -s</code> skips them. Control characters are written as <code>\DDD</code>.
     </p>
   </section>
 
   <section class="space-y-3">
     <h2 class="text-xl text-lime-500 font-semibold">JSON</h2>
-    <%= render 'example', copy: false, code: <<~JSON.chomp %>
+    <p>The exact values, with the status of the lookup. Scripts on any website can request it.</p>
+    <%= render 'example', code: "curl 'https://d53.co/mx/google.com?format=json'", output: <<~JSON.chomp %>
       {
         "domain": "google.com",
         "type": "MX",
@@ -67,34 +53,97 @@
         ]
       }
     JSON
-    <dl class="divide-y divide-neutral-800">
-      <% {
-        'from' => 'The address of the server that answered.',
-        'duration' => 'How long the lookup took, in milliseconds.',
-        'status' => 'NOERROR, NXDOMAIN, SERVFAIL, REFUSED, NOTIMP, FORMERR, TIMEOUT or OTHER ERROR. An authoritative lookup that ended without an answer is INCOMPLETE.',
-        'dnssec_failed' => "True when the server refused the domain's signatures, so the answer was fetched with validation turned off.",
-        'answer' => "The records, or an empty list. It includes any CNAME records followed along the way, so check each record's type."
-      }.each do |name, description| %>
-        <div class="py-2 sm:grid grid-cols-[10rem_1fr] gap-3">
-          <dt class="text-white"><%= name %></dt>
-          <dd><%= description %></dd>
-        </div>
-      <% end %>
-    </dl>
-    <p>Authoritative lookups have two more fields:</p>
-    <dl class="divide-y divide-neutral-800">
-      <% {
-        'stopped' => 'Why the lookup is INCOMPLETE: no_answer, out_of_time, alias_loop, too_many_aliases or too_many_steps. Otherwise null.',
-        'trace' => 'The steps from the root to the answer, in order.'
-      }.each do |name, description| %>
-        <div class="py-2 sm:grid grid-cols-[10rem_1fr] gap-3">
-          <dt class="text-white"><%= name %></dt>
-          <dd><%= description %></dd>
-        </div>
-      <% end %>
-    </dl>
-    <p>Each step is one zone's nameservers being asked about a name. Server, address, duration, result and target are null when there is nothing to say:</p>
-    <%= render 'example', copy: false, code: <<~JSON.chomp %>
+    <%= render 'fields', fields: {
+      'from' => "The server's IP address.",
+      'duration' => 'How long the lookup took, in milliseconds.',
+      'status' => 'NOERROR, NXDOMAIN, SERVFAIL, REFUSED, NOTIMP, FORMERR, TIMEOUT, OTHER ERROR or INCOMPLETE.',
+      'dnssec_failed' => 'True when DNSSEC validation failed and the answer was fetched without it.',
+      'answer' => 'The records, or an empty list. Any CNAME records followed along the way are included.'
+    } %>
+    <details>
+      <summary class="w-fit py-2 cursor-pointer text-lime-400 underline hover:no-underline rounded outline-lime-500 outline-offset-2 focus-visible:outline-2">Fields for each record type</summary>
+      <p class="py-2">Every record also has <code>type</code>, <code>owner</code> and <code>ttl</code>.</p>
+      <%= render 'fields', fields: api_record_keys %>
+    </details>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-xl text-lime-500 font-semibold">Default format</h2>
+    <p>
+      Without <code>?format=</code>, the <code>Accept</code> header decides:
+      <code>text/plain</code> or <code>application/json</code>. Without either, curl, Wget,
+      HTTPie, xh and PowerShell get text. Everything else is sent to the results page.
+    </p>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-xl text-lime-500 font-semibold">All records</h2>
+    <p>
+      Use <code>all</code> as the type to look up <%= Overview::TYPES.to_sentence %> together,
+      or PTR for an IP address. It counts as <%= Overview::TYPES.size %> lookups.
+    </p>
+    <%= render 'example', code: "curl 'https://d53.co/all/google.com?format=json'", output: <<~JSON.chomp %>
+      {
+        "domain": "google.com",
+        "type": "All",
+        "server": "Cloudflare",
+        "duration": 31,
+        "answers": [...]
+      }
+    JSON
+    <%= render 'fields', fields: {
+      'duration' => 'How long all the lookups took together, in milliseconds.',
+      'answers' => 'One result for each type, in the same form as a single lookup.'
+    } %>
+    <p>In text, types without records share one line starting with <code>;</code>.</p>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-xl text-lime-500 font-semibold">All servers</h2>
+    <p>
+      Put <code>compare</code> before the type to ask every server. It counts as
+      <%= Comparison::SERVERS.size %> lookups and takes one type at a time.
+    </p>
+    <%= render 'example', code: "curl 'https://d53.co/compare/a/google.com?format=json'", output: <<~JSON.chomp %>
+      {
+        "domain": "google.com",
+        "type": "A",
+        "server": "All",
+        "duration": 40,
+        "same_answers": [["Cloudflare", "Google"], ["Quad9"]],
+        "answers": [...]
+      }
+    JSON
+    <%= render 'fields', fields: {
+      'same_answers' => "Servers grouped by the answer they gave, without any that didn't answer. TTLs aren't compared. Different answers can be normal, since many sites vary them by place.",
+      'answers' => 'One result for each server, in the same form as a single lookup.'
+    } %>
+    <p>In text, records are listed under the servers that gave them, and the TTL is left blank.</p>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-xl text-lime-500 font-semibold">Authoritative</h2>
+    <p>
+      Use <code>authoritative</code> as the server to skip every cache. It starts at the root and asks
+      each zone's own nameservers, down to the domain's. It counts as <%= Search::TRACE_COST %> lookups and
+      takes one type at a time.
+    </p>
+    <%= render 'example', code: "curl 'https://d53.co/authoritative/a/google.com?format=json'", output: <<~JSON.chomp %>
+      {
+        "domain": "google.com",
+        "type": "A",
+        "server": "Authoritative",
+        ...
+        "stopped": null,
+        "trace": [...]
+      }
+    JSON
+    <%= render 'fields', fields: {
+      'stopped' => 'Why the status is INCOMPLETE: no_answer, out_of_time, alias_loop, too_many_aliases or too_many_steps. Otherwise null.',
+      'trace' => 'The steps from the root to the answer, in order.'
+    } %>
+    <p>Each step asks one zone's nameservers about a name:</p>
+    <%= render 'example', output: <<~JSON.chomp %>
       {
         "name": "google.com",
         "zone": "com",
@@ -110,93 +159,22 @@
         "versions": []
       }
     JSON
-    <dl class="divide-y divide-neutral-800">
-      <% {
-        'result' => 'referral, answer, alias, no_records or nxdomain, or null when no nameserver answered.',
-        'failures' => 'Nameservers that gave no usable answer. The problem is timeout, unreachable, refused, servfail, notimp, not_authoritative, not_public, no_address or error.',
-        'versions' => "The SOA serial each of the domain's nameservers holds, as server, serial and problem. Only the first step with an answer has any."
-      }.each do |name, description| %>
-        <div class="py-2 sm:grid grid-cols-[10rem_1fr] gap-3">
-          <dt class="text-white"><%= name %></dt>
-          <dd><%= description %></dd>
-        </div>
-      <% end %>
-    </dl>
-    <p>Every record has a type, owner and ttl. The rest depends on its type:</p>
-    <dl class="divide-y divide-neutral-800">
-      <% api_record_keys.each do |types, keys| %>
-        <div class="py-2 sm:grid grid-cols-[10rem_1fr] gap-3">
-          <dt class="text-white"><%= types %></dt>
-          <dd class="wrap-anywhere"><%= keys %></dd>
-        </div>
-      <% end %>
-    </dl>
-    <p>Any website can request the JSON from a visitor's browser:</p>
-    <%= render 'example', code: <<~JS.chomp %>
-      const response = await fetch("https://d53.co/mx/google.com?format=json")
-      const { answer } = await response.json()
-    JS
-  </section>
-
-  <section class="space-y-3">
-    <h2 class="text-xl text-lime-500 font-semibold">Several lookups at once</h2>
-    <p>
-      Use <code class="<%= code %>">all</code> as the type to look up <%= Overview::TYPES.to_sentence %>
-      together. An IP address gets its PTR record instead. It counts as
-      <%= Overview::TYPES.size %> lookups towards the limit.
-    </p>
-    <%= render 'example', code: 'curl https://d53.co/all/google.com' %>
-    <%= render 'example', code: "curl 'https://d53.co/google/all/google.com?format=json'" %>
-    <p>
-      In text, CNAME records followed along the way are listed once, and types
-      without records are named in one line. In JSON, each item in
-      <code class="<%= code %>">answers</code> has the same shape as a single
-      lookup. The duration outside them is for all of them together.
-    </p>
-    <%= render 'example', copy: false, code: <<~JSON.chomp %>
-      {
-        "domain": "google.com",
-        "type": "All",
-        "server": "Cloudflare",
-        "duration": 31,
-        "answers": [
-          { "domain": "google.com", "type": "A", ... },
-          { "domain": "google.com", "type": "AAAA", ... }
-        ]
-      }
-    JSON
-    <p>
-      Put <code class="<%= code %>">compare</code> before a type to ask all
-      <%= Comparison::SERVERS.size %> servers the same thing. It counts as
-      <%= Comparison::SERVERS.size %> lookups. All records can't be compared.
-    </p>
-    <%= render 'example', code: 'curl https://d53.co/compare/a/google.com' %>
-    <p>
-      In text, the records come under the servers that gave them, without a TTL
-      because each server counts down its own. JSON adds
-      <code class="<%= code %>">same_answers</code>, which lists the servers that
-      agree together and leaves out any that didn't answer. Different answers can
-      be normal, since many sites vary them by place.
-    </p>
-    <%= render 'example', copy: false, code: '"same_answers": [["Cloudflare", "Google"], ["Quad9"]]' %>
+    <%= render 'fields', fields: {
+      'result' => 'referral, answer, alias, no_records or nxdomain. Null when no nameserver answered.',
+      'failures' => 'Nameservers that gave no usable answer. The problem is timeout, unreachable, refused, servfail, notimp, not_authoritative, not_public, no_address or error.',
+      'versions' => "The SOA serial on each of the domain's nameservers, as server, serial and problem. Only the first step with an answer has any."
+    } %>
+    <p>In text, the steps follow the records on lines starting with <code>;</code>.</p>
   </section>
 
   <section class="space-y-3">
     <h2 class="text-xl text-lime-500 font-semibold">Errors and limits</h2>
-    <dl class="divide-y divide-neutral-800">
-      <% {
-        '200' => "The lookup ran. That includes names that don't exist and servers that didn't answer, so check the status.",
-        '422' => 'The domain, type or server is invalid.',
-        '429' => "You ran over #{LimitsLookups::LIMIT} lookups in a minute, counting any on the site. An authoritative lookup counts as #{Search::TRACE_COST}. Retry-After says how many seconds to wait.",
-        '503' => 'Another authoritative lookup was running, so yours was not started. Try again after the seconds in Retry-After.'
-      }.each do |status, description| %>
-        <div class="py-2 grid grid-cols-[3rem_1fr] gap-3">
-          <dt class="text-white"><%= status %></dt>
-          <dd><%= description %></dd>
-        </div>
-      <% end %>
-    </dl>
-    <p>Errors explain themselves, as JSON or as text:</p>
-    <%= render 'example', copy: false, code: %({ "error": "Domain can't have an empty label" }) %>
+    <%= render 'example', code: 'curl https://d53.co/mx/a..b', output: "Error: Domain can't have an empty label" %>
+    <%= render 'fields', fields: {
+      '200' => "The lookup ran, even if the name doesn't exist or the server didn't answer. Check the status.",
+      '422' => 'The server, type or domain is invalid.',
+      '429' => "Over #{LimitsLookups::LIMIT} lookups in a minute, including any on the site. Retry-After says how many seconds to wait.",
+      '503' => 'Another authoritative lookup was running. Try again after the seconds in Retry-After.'
+    } %>
   </section>
 </div>
