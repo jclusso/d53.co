@@ -28,7 +28,9 @@
         <% if (nonexistent = @overview.nonexistent_answer) %>
           <%= render 'queries/results/state', answer: nonexistent %>
         <% elsif @overview.failures.empty? %>
-          <p class="text-neutral-300 wrap-anywhere"><%= @overview.domain %> has none of these records.</p>
+          <p class="text-neutral-300 wrap-anywhere">
+            <%= aliased ? "#{aliased.alias_target} has no other records of these types." : "#{@overview.domain} has none of these records." %>
+          </p>
         <% end %>
       <% end %>
 

@@ -1,4 +1,6 @@
-<%= form_with(model: @query, html: { class: 'grid gap-3' }, url: queries_path, method: :post) do |form| %>
+<%# A form's own token only works for its action, and the buttons post elsewhere. %>
+<%= form_with(model: @query, html: { class: 'grid gap-3' }, url: queries_path, method: :post,
+  authenticity_token: form_authenticity_token) do |form| %>
   <%= form.text_field :domain, class: 'form-field__input w-full', label: false, placeholder: 'd53.co',
     required: true, autocomplete: "off", autocorrect: "off",
     autocapitalize: "off", spellcheck: "false", autofocus: @query&.domain.blank? %>

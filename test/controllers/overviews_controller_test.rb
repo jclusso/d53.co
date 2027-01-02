@@ -51,6 +51,27 @@ class OverviewsControllerTest < ActionDispatch::IntegrationTest
     assert_select 'p', text: 'd53.co has none of these records.'
   end
 
+  test 'show does not call an alias without other records empty' do
+    cname = 'd53.co. 300 IN CNAME cdn.d53.co.'
+    show_overview(->(type, _) { dns_answer('d53.co', type, cname) })
+    assert_select 'ol li a', text: 'cdn.d53.co'
+    assert_select 'p', text: 'cdn.d53.co has no other records of these types.'
+  end
+
+  test 'the form is accepted without JavaScript' do
+    ActionController::Base.allow_forgery_protection = true
+    get root_url
+    token = css_select('form input[name=authenticity_token]').first['value']
+    with_dns_response(->(type, _) { dns_answer('d53.co', type) }) do
+      post overviews_url, params: {
+        authenticity_token: token, query: { domain: 'd53.co', server: 'Google' }
+      }
+    end
+    assert_redirected_to overview_url(Overview.last)
+  ensure
+    ActionController::Base.allow_forgery_protection = false
+  end
+
   test 'a lookup links back to its group and is not removed alone' do
     overview = show_overview(->(type, _) { dns_answer('d53.co', type) })
     query = overview.queries.first
