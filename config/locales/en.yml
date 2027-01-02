@@ -102,3 +102,5 @@ en:
         different_reason: "They can give different answers. That's normal for a few minutes after a change, or when a domain uses more than one DNS provider."
         problem: "Not every nameserver answered"
     service_name_html: "%{type} records live at a service name such as <code>%{example}</code>, not at the domain itself."
+    dnssec_failed_text: "This domain failed DNSSEC validation (SERVFAIL). %{server} refused to answer, so this was fetched with validation turned off."
+    unsupported_records_text: "The server only answered with record types that can't be shown here."

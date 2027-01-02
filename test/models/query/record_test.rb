@@ -93,6 +93,31 @@ class Query::RecordTest < ActiveSupport::TestCase
     assert_equal ['RFC8482'], field(record('HINFO', data: 'RFC8482'), 'Data').values
   end
 
+  test 'to_line separates the owner, ttl, type and value with tabs' do
+    {
+      ['MX', { exchange: 'mx.d53.co', preference: 10 }] => '10 mx.d53.co',
+      ['MX', { exchange: '', preference: 0 }] => '0 .',
+      ['AAAA', { address: '2606:4700::ABCD' }] => '2606:4700::abcd',
+      ['TXT', { strings: ['v=spf1 a', 'b -all'] }] => 'v=spf1 ab -all',
+      ['DNSKEY', { flags: 257, protocol: 3, algorithm: 'RSASHA256', key: "ab\ncd", key_tag: 5 }] =>
+        '257 3 RSASHA256 abcd 5',
+      ['HTTPS', { priority: 1, target: '.', params: { 'alpn' => 'h3,h2', 'no-default-alpn' => true } }] =>
+        '1 . alpn=h3,h2 no-default-alpn',
+      ['NAPTR', { order: 1, preference: 2, flags: 's', service: 'SIP+D2U', regexp: '', replacement: 'd53.co' }] =>
+        '1 2 s SIP+D2U "" d53.co',
+      ['CAA', { flag: 0, property_tag: 'issue', property_value: 'ca.org; a=b' }] =>
+        '0 issue "ca.org; a=b"'
+    }.each do |(type, attributes), value|
+      record = record(type, owner: 'd53.co', **attributes)
+      assert_equal "d53.co\t300\t#{type}\t#{value}", record.to_line
+    end
+  end
+
+  test 'to_line stays one line that is safe to print' do
+    line = record('TXT', owner: 'd53.co', strings: ["a\nb\t\e[31m\u009bcafé"]).to_line
+    assert_equal "d53.co\t300\tTXT\ta\\010b\\009\\027[31m\\194\\155café", line
+  end
+
   private
 
   def record(type, **attributes)
