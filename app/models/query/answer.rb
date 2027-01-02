@@ -26,6 +26,12 @@ class Query::Answer
     @json['status'] == 'NOT IMPLEMENTED' ? 'NOTIMP' : @json['status']
   end
 
+  # The steps an authoritative lookup took, or nil for any other.
+  def trace
+    steps = @json['trace'] if @json.is_a?(Hash)
+    @trace ||= Query::Trace.new(steps, type: type) if steps
+  end
+
   def records
     @records ||= begin
       owner = domain
@@ -65,6 +71,8 @@ class Query::Answer
       aliases.any? ? :broken_alias : :nxdomain
     when 'SERVFAIL', 'TIMEOUT', 'NOTIMP', 'REFUSED'
       status.downcase.to_sym
+    when 'INCOMPLETE'
+      @json['stopped'].to_sym
     else
       :error
     end

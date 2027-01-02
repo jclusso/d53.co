@@ -32,6 +32,9 @@ class Query < ApplicationRecord
     'AdGuard': '94.140.14.140',
     'Dyn': '216.146.35.35',
   }.freeze
+  # Asks the domain's own nameservers, so it has no address of its own.
+  AUTHORITATIVE = 'Authoritative'
+  SERVER_NAMES = [*SERVERS.keys.map(&:to_s), AUTHORITATIVE].freeze
   TYPES = %w[
     A AAAA ANY CAA CERT CNAME DNSKEY DS HTTPS MX NAPTR NS PTR SOA SRV SSHFP SVCB
     TLSA TXT URI
@@ -67,11 +70,11 @@ class Query < ApplicationRecord
   alias_method :domain_name=, :domain=
 
   def server=(value)
-    server_hash = SERVERS.find { |name, ip| name.to_s.casecmp?(value) }
-    return unless server_hash
+    name = SERVER_NAMES.find { |server_name| server_name.casecmp?(value) }
+    return unless name
 
-    super(server_hash.first)
-    self.server_ip = server_hash.last
+    super(name)
+    self.server_ip = SERVERS[name.to_sym]
   end
 
   def type=(value)
@@ -85,8 +88,12 @@ class Query < ApplicationRecord
     "#{(duration || 0).to_fs(:delimited)} ms"
   end
 
+  def authoritative?
+    server == AUTHORITATIVE
+  end
+
   def do_dns_lookup!
-    dns_lookup = DNSLookup.new(server_ip)
+    dns_lookup = authoritative? ? DNSTrace.new : DNSLookup.new(server_ip)
     self.results = dns_lookup.run(domain, type)
     self.duration = dns_lookup.duration
     self.dnssec_failed = dns_lookup.dnssec_failed

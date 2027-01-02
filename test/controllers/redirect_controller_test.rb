@@ -23,6 +23,23 @@ class RedirectControllerTest < ActionDispatch::IntegrationTest
     assert_equal @domain, new_query.domain
   end
 
+  test 'should trace an authoritative lookup' do
+    get '/Authoritative/a/a.testing.d53.co'
+
+    query = Query.find_by(domain: 'a.testing.d53.co')
+    assert_redirected_to query_path(query)
+    assert_equal 'Authoritative', query.server
+    assert_nil query.server_ip
+    assert_equal 'NOERROR', query.results.dig('json', 'status')
+  end
+
+  test 'should refuse to prefetch an authoritative lookup' do
+    assert_no_difference('Query.count') do
+      get '/authoritative/a/a.testing.d53.co', headers: { 'Sec-Purpose' => 'prefetch' }
+    end
+    assert_response :service_unavailable
+  end
+
   test 'should 404 unless type and domain' do
     get "/#{@domain}"
     assert_response :not_found

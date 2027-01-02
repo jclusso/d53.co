@@ -28,7 +28,13 @@ module QueriesHelper
       "queries.states.#{answer.state}.#{key}",
       domain: answer.domain, type: answer.type,
       server: answer.server, server_ip: answer.server_ip,
-      target: answer.alias_target
+      target: answer.alias_target,
+      zone: zone_label(answer.trace&.last_zone)
     )
+  end
+
+  # The root zone's name is a lone dot, which is easy to miss.
+  def zone_label(zone)
+    zone == '.' ? 'the root' : zone
   end
 end

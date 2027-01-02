@@ -8,4 +8,5 @@ command, but with an intuitive and visually pleasing interface.
 - Remembers the last record type you queried.
 - Keeps a log of your recent queries in the browser session.
 - Allows you to query from a list of top DNS providers.
+- Can ask the domain's own nameservers instead, and shows each step from the root to them.
 - Has PWA support so you can install on mobile and have a semi-native experience.

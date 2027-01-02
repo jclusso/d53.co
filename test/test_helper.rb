@@ -4,6 +4,7 @@ require 'rails/test_help'
 require 'minitest/retry'
 Minitest::Retry.use!
 require_relative 'support/recorded_dns'
+require_relative 'support/fake_dns'
 
 module ActiveSupport
   class TestCase

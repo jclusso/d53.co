@@ -109,6 +109,15 @@ class QueryTest < ActiveSupport::TestCase
     assert_equal 'Cloudflare', query.server
   end
 
+  test 'an authoritative server has no address and is not a public resolver' do
+    query = Query.new(server: 'Google')
+    query.server = 'authoritative'
+    assert query.authoritative?
+    assert_equal 'Authoritative', query.server
+    assert_nil query.server_ip
+    refute_includes Query::SERVERS.keys.map(&:to_s), query.server
+  end
+
   test 'type setter will only set known type' do
     query_with_known_type = Query.new(type: 'A')
     query_with_unknown_type = Query.new(type: 'B')

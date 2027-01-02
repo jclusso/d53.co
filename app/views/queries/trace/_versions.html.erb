@@ -1,0 +1,24 @@
+<% if %i[same same_checked].include?(step.consistency) %>
+  <p class="text-neutral-300">
+    <%= t("queries.trace.versions.#{step.consistency}", count: step.versions.size, serial: step.serials.first) %>
+  </p>
+<% else %>
+  <div class="my-2 p-3 rounded-lg border border-amber-400 space-y-2">
+    <p class="font-semibold text-amber-400"><%= t("queries.trace.versions.#{step.consistency}") %></p>
+    <% if step.consistency == :different %>
+      <p class="text-neutral-300"><%= t('queries.trace.versions.different_reason') %></p>
+    <% end %>
+    <ul class="space-y-1">
+      <% step.versions.each do |version| %>
+        <li class="sm:flex justify-between gap-4">
+          <span class="wrap-anywhere"><%= version.server %></span>
+          <% if version.problem %>
+            <span class="block text-amber-400"><%= t("queries.trace.problems.#{version.problem}", zone: zone_label(step.zone)) %></span>
+          <% else %>
+            <span class="block shrink-0 text-neutral-400">serial <%= version.serial %></span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>

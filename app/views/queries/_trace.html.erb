@@ -1,0 +1,7 @@
+<section aria-labelledby="trace-heading" class="bg-black p-4 rounded-lg border-2 border-neutral-800 text-sm sm:text-base">
+  <h2 id="trace-heading" class="text-lime-500 font-semibold sm:text-lg">Trace</h2>
+  <p class="text-neutral-400">From the root to the domain's own nameservers, without any cache.</p>
+  <ol class="mt-4">
+    <%= render partial: 'queries/trace/step', collection: trace.steps %>
+  </ol>
+</section>

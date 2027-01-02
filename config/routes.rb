@@ -15,7 +15,7 @@ Rails.application.routes.draw do
 
   get '(:server)/:type/:domain_name' => 'redirect#create',
       constraints: {
-        server: Regexp.new(Query::SERVERS.keys.join('|'), 'i'),
+        server: Regexp.new(Query::SERVER_NAMES.join('|'), 'i'),
         type: Regexp.new(Query::TYPES.join('|'), 'i'),
         domain_name: /([^\/]+?)(?=\.json|\.html|$|\/)/
       }, as: :redirect
