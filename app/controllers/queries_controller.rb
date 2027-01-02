@@ -1,4 +1,6 @@
 class QueriesController < ApplicationController
+  include LimitsLookups
+
   before_action :set_query, only: :show
   before_action :set_owned_query, only: :destroy
 

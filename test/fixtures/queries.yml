@@ -14,6 +14,10 @@
 #  updated_at    :datetime         not null
 #  session_id    :string
 #
+# Indexes
+#
+#  index_queries_on_session_id_and_created_at  (session_id,created_at DESC)
+#
 
 one:
   domain: google.com
