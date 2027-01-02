@@ -7,7 +7,7 @@
   <% end %>
   <% unless group.is_a?(Overview) || query.ip_address? %>
     <%= link_to "See all records for #{query.domain}",
-      redirect_path(query.redirect_params.merge(type: 'all')), rel: 'nofollow', class: [link, 'wrap-anywhere'] %>
+      redirect_path(all_records_params(query)), rel: 'nofollow', class: [link, 'wrap-anywhere'] %>
   <% end %>
   <% unless group.is_a?(Comparison) %>
     <%= link_to 'Compare on all servers', compare_path(query.redirect_params.except(:server)),

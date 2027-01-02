@@ -1,5 +1,6 @@
 # Answers lookups as JSON or plain text for clients that want data instead of a
-# page. Include it after LimitsLookups, whose message it replaces for them.
+# page. Include it after LimitsLookups and RunsTraces, whose
+# messages it replaces for them.
 module RendersAnswers
   extend ActiveSupport::Concern
 
@@ -47,7 +48,16 @@ module RendersAnswers
 
     render_api_error(
       "You can run #{LimitsLookups::LIMIT} lookups a minute, and looking up " \
-      'several at once counts each one. Wait a minute, then try again.', status: :too_many_requests
+      'several at once counts each one. An authoritative lookup counts as ' \
+      "#{Search::TRACE_COST}. Wait a minute, then try again.", status: :too_many_requests
+    )
+  end
+
+  def render_trace_busy
+    return super unless api_request?
+
+    render_api_error(
+      I18n.t('queries.trace.busy'), status: :service_unavailable
     )
   end
 end

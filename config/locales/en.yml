@@ -63,6 +63,43 @@ en:
       error:
         title: "The lookup failed"
         body: "%{server} returned an error for %{domain}. Try again, or try another server."
+      no_answer:
+        title: "The trace stopped at %{zone}"
+        body: "None of the nameservers tried for %{zone} gave a usable answer. The trace shows what went wrong with each one."
+      out_of_time:
+        title: "The trace took too long"
+        body: "The nameservers for %{zone} were too slow to finish in time. The trace shows how far it got."
+      alias_loop:
+        title: "The aliases go in a circle"
+        body: "%{domain} is an alias that leads back to a name already followed, so it never reaches an answer."
+      too_many_aliases:
+        title: "Too many aliases"
+        body: "%{domain} leads from alias to alias without reaching an answer, so the trace stopped."
+      too_many_steps:
+        title: "The trace got too long"
+        body: "Finding the answer for %{domain} took too many steps, so the trace stopped. The last zone it reached was %{zone}."
+    trace:
+      results:
+        referral: "%{server} pointed to the nameservers for %{target}."
+        answer: "%{server} gave the answer."
+        alias: "%{server} said %{name} is an alias for %{target}."
+        no_records: "%{server} said %{name} has no %{type} records."
+        nxdomain: "%{server} said %{name} doesn't exist."
+      problems:
+        timeout: "didn't answer in time"
+        unreachable: "couldn't be reached from here"
+        refused: "refused to answer"
+        servfail: "had an error (SERVFAIL)"
+        notimp: "doesn't answer this kind of lookup"
+        not_authoritative: "isn't set up to answer for %{zone}"
+        not_public: "isn't a public address, so it wasn't asked"
+        no_address: "has no address"
+        error: "sent a reply that couldn't be used"
+      versions:
+        same: "All its nameservers hold the same version of this zone (serial %{serial})."
+        same_answered: "Every nameserver that answered holds the same version of this zone (serial %{serial})."
+        different: "The nameservers hold different versions of this zone. That's normal for a few minutes after a change, or when a domain uses more than one DNS provider."
+      busy: "Authoritative lookups run one at a time, and another one is running now. Try again in a moment."
     service_name_html: "%{type} records live at a service name such as <code>%{example}</code>, not at the domain itself."
     dnssec_failed_text: "This domain failed DNSSEC validation (SERVFAIL). %{server} refused to answer, so this was fetched with validation turned off."
     unsupported_records_text: "The server only answered with record types that can't be shown here."

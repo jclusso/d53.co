@@ -4,12 +4,17 @@ class Search
   include ActiveModel::Model
 
   ALL = 'All'
+  # A trace sends many more queries than any other lookup, and can take seconds.
+  TRACE_COST = 10
 
   attr_accessor :domain, :type, :server, :session_id
   alias_method :domain_name=, :domain=
 
   validate :lookup_is_valid
   validate :one_type_or_server
+  validate :one_type_to_trace
+
+  delegate :redirect_params, to: :query
 
   # Starts from what was used last, except that a comparison of every server is a
   # one-off and the server goes back to the one before it.
@@ -21,10 +26,14 @@ class Search
 
   def all_records? = ALL.casecmp?(type.to_s)
   def all_servers? = ALL.casecmp?(server.to_s)
+  def authoritative? = Query.authoritative?(server)
 
-  # How many lookups this counts as. Asking for everything runs none.
+  # How many lookups this counts as. Asking for everything, or for all records
+  # from authoritative servers, runs none.
   def cost
-    if all_records? == all_servers? then 1
+    if all_records? && (all_servers? || authoritative?) then 1
+    elsif authoritative? then TRACE_COST
+    elsif all_records? == all_servers? then 1
     elsif all_records? then Overview::TYPES.size
     else Comparison::SERVERS.size
     end
@@ -60,6 +69,15 @@ class Search
     errors.add(
       :base, 'Choose one record type or one server. ' \
              "All records can't be looked up on all servers at once."
+    )
+  end
+
+  def one_type_to_trace
+    return unless all_records? && authoritative?
+
+    errors.add(
+      :base, 'Choose one record type. ' \
+             "All records can't be looked up on authoritative servers at once."
     )
   end
 end

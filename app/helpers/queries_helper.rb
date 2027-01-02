@@ -23,6 +23,13 @@ module QueriesHelper
     redirect_path(query.redirect_params)
   end
 
+  # Authoritative servers can't be asked for every type, so those go to the
+  # default server.
+  def all_records_params(query)
+    params = query.redirect_params.merge(type: 'all')
+    query.authoritative? ? params.except(:server) : params
+  end
+
   # An alias isn't one of the records that were asked for.
   def record_count(answer)
     count = (answer.records - answer.aliases).size
@@ -72,7 +79,35 @@ module QueriesHelper
       "queries.states.#{answer.state}.#{key}",
       domain: answer.domain, type: answer.type,
       server: answer.server, server_ip: answer.server_ip,
-      target: answer.alias_target
+      target: answer.alias_target,
+      zone: zone_label(answer.trace&.last_zone)
     )
+  end
+
+  def trace_result_text(step)
+    t(
+      "queries.trace.results.#{step.result}",
+      server: "#{step.server} (#{step.address})", name: step.name,
+      type: step.type, target: step.target
+    )
+  end
+
+  def trace_problem_text(step, problem)
+    t("queries.trace.problems.#{problem}", zone: zone_label(step.zone))
+  end
+
+  def trace_failure_text(step, failure)
+    address = failure.to_h[:address]
+    server = address ? "#{failure.server} (#{address})" : failure.server
+    "#{server} #{trace_problem_text(step, failure.problem)}."
+  end
+
+  def trace_versions_text(step)
+    t("queries.trace.versions.#{step.consistency}", serial: step.serials.first)
+  end
+
+  # The root zone's name is a lone dot, which is easy to miss.
+  def zone_label(zone)
+    zone == '.' ? 'the root' : zone
   end
 end

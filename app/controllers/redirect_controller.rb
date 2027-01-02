@@ -1,5 +1,6 @@
 class RedirectController < ApplicationController
   include LimitsLookups
+  include RunsTraces
   include RendersAnswers
 
   # Runs before the limit so a refused prefetch doesn't count towards it.

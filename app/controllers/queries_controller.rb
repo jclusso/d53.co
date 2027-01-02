@@ -1,5 +1,6 @@
 class QueriesController < ApplicationController
   include LimitsLookups
+  include RunsTraces
 
   VIEWS = %w[table json zone].freeze
 

@@ -13,7 +13,7 @@
     <h2 class="text-xl text-lime-500 font-semibold">URL</h2>
     <%= render 'example', output: 'https://d53.co/server/type/domain' %>
     <%= render 'fields', fields: {
-      'server' => ['Optional. Cloudflare by default.', Query::SERVERS.keys.join(', ')],
+      'server' => ['Optional. Cloudflare by default.', Query::SERVER_NAMES.join(', ')],
       'type' => ['Required.', Query::TYPES.join(', ')],
       'domain' => 'Required. PTR lookups also take an IP address.'
     } %>
@@ -56,7 +56,7 @@
     <%= render 'fields', fields: {
       'from' => "The server's IP address.",
       'duration' => 'How long the lookup took, in milliseconds.',
-      'status' => 'NOERROR, NXDOMAIN, SERVFAIL, REFUSED, NOTIMP, FORMERR, TIMEOUT or OTHER ERROR.',
+      'status' => 'NOERROR, NXDOMAIN, SERVFAIL, REFUSED, NOTIMP, FORMERR, TIMEOUT, OTHER ERROR or INCOMPLETE.',
       'dnssec_failed' => 'True when DNSSEC validation failed and the answer was fetched without it.',
       'answer' => 'The records, or an empty list. Any CNAME records followed along the way are included.'
     } %>
@@ -122,12 +122,59 @@
   </section>
 
   <section class="space-y-3">
+    <h2 class="text-xl text-lime-500 font-semibold">Authoritative</h2>
+    <p>
+      Use <code>authoritative</code> as the server to skip every cache. It starts at the root and asks
+      each zone's own nameservers, down to the domain's. It counts as <%= Search::TRACE_COST %> lookups and
+      takes one type at a time.
+    </p>
+    <%= render 'example', code: "curl 'https://d53.co/authoritative/a/google.com?format=json'", output: <<~JSON.chomp %>
+      {
+        "domain": "google.com",
+        "type": "A",
+        "server": "Authoritative",
+        ...
+        "stopped": null,
+        "trace": [...]
+      }
+    JSON
+    <%= render 'fields', fields: {
+      'stopped' => 'Why the status is INCOMPLETE: no_answer, out_of_time, alias_loop, too_many_aliases or too_many_steps. Otherwise null.',
+      'trace' => 'The steps from the root to the answer, in order.'
+    } %>
+    <p>Each step asks one zone's nameservers about a name:</p>
+    <%= render 'example', output: <<~JSON.chomp %>
+      {
+        "name": "google.com",
+        "zone": "com",
+        "nameservers": ["a.gtld-servers.net", "b.gtld-servers.net"],
+        "server": "b.gtld-servers.net",
+        "address": "192.33.14.30",
+        "duration": 8,
+        "result": "referral",
+        "target": "google.com",
+        "failures": [
+          { "server": "a.gtld-servers.net", "address": "192.5.6.30", "problem": "timeout" }
+        ],
+        "versions": []
+      }
+    JSON
+    <%= render 'fields', fields: {
+      'result' => 'referral, answer, alias, no_records or nxdomain. Null when no nameserver answered.',
+      'failures' => 'Nameservers that gave no usable answer. The problem is timeout, unreachable, refused, servfail, notimp, not_authoritative, not_public, no_address or error.',
+      'versions' => "The SOA serial on each of the domain's nameservers, as server, serial and problem. Only the first step with an answer has any."
+    } %>
+    <p>In text, the steps follow the records on lines starting with <code>;</code>.</p>
+  </section>
+
+  <section class="space-y-3">
     <h2 class="text-xl text-lime-500 font-semibold">Errors and limits</h2>
     <%= render 'example', code: 'curl https://d53.co/mx/a..b', output: "Error: Domain can't have an empty label" %>
     <%= render 'fields', fields: {
       '200' => "The lookup ran, even if the name doesn't exist or the server didn't answer. Check the status.",
       '422' => 'The server, type or domain is invalid.',
-      '429' => "Over #{LimitsLookups::LIMIT} lookups in a minute, including any on the site. Retry-After says how many seconds to wait."
+      '429' => "Over #{LimitsLookups::LIMIT} lookups in a minute, including any on the site. Retry-After says how many seconds to wait.",
+      '503' => 'Another authoritative lookup was running. Try again after the seconds in Retry-After.'
     } %>
   </section>
 </div>

@@ -7,6 +7,7 @@
 
   <%= render 'queries/results/dnssec_warning', answer: @answer if @answer.dnssec_failed? %>
   <%= render 'queries/results', query: @query, answer: @answer, view: @view %>
+  <%= render 'queries/trace', trace: @answer.trace if @answer.trace %>
 
   <%= render 'queries/links', lookup: @query, realtime_url: redirect_url(@query.redirect_params) %>
 </div>
