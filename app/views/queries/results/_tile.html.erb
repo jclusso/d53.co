@@ -3,7 +3,9 @@
   <span class="font-semibold"><%= name %></span>
   <span class="<%= class_names(
     'text-xs sm:text-sm',
-    answer.failed? ? 'text-amber-400' : 'text-neutral-400'
+    'text-amber-400' => answer.failed?,
+    'self-start px-1.5 rounded bg-neutral-200 text-black font-semibold' => local_assigns[:highlight],
+    'text-neutral-400' => !answer.failed? && !local_assigns[:highlight]
   ) %>"><%= answer.failed? ? answer.status : note %></span>
 <% end %>
 <% tile = 'h-full flex flex-col px-3 py-2 rounded-lg border' %>

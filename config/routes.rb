@@ -15,19 +15,29 @@ Rails.application.routes.draw do
 
   resources :overviews, only: %i[show destroy]
 
+  resources :comparisons, only: %i[show destroy]
+
   resource :api_guide, only: :show, path: 'api'
 
   domain_name = /([^\/]+?)(?=\.json|\.html|$|\/)/
+  type = Regexp.new([Search::ALL, *Query::TYPES].join('|'), 'i')
+  get 'compare/:type/:domain_name' => 'redirect#create',
+      server: Search::ALL,
+      constraints: { type: type, domain_name: domain_name }, as: :compare
+
   get '(:server)/:type/:domain_name' => 'redirect#create',
       constraints: {
         server: Regexp.new(Query::SERVERS.keys.join('|'), 'i'),
-        type: Regexp.new([Search::ALL, *Query::TYPES].join('|'), 'i'),
+        type: type,
         domain_name: domain_name
       }, as: :redirect
 
   # Explains a mistyped type or server to API clients, where browsers get a 404.
   # It matches most paths, so keep it last.
-  get '(:server)/:type/:domain_name' => 'redirect#create',
-      domain_name: domain_name,
-      constraints: ->(request) { !LookupFormat.new(request).html? }
+  constraints ->(request) { !LookupFormat.new(request).html? } do
+    get 'compare/:type/:domain_name' => 'redirect#create',
+        server: Search::ALL, domain_name: domain_name
+    get '(:server)/:type/:domain_name' => 'redirect#create',
+        domain_name: domain_name
+  end
 end

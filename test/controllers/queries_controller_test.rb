@@ -126,6 +126,35 @@ class QueriesControllerTest < ActionDispatch::IntegrationTest
     assert_select 'select[name="query[server]"] option[selected]', text: 'Google'
   end
 
+  test 'create compares every server' do
+    assert_difference('Query.count', Query::SERVERS.size) do
+      post queries_url, params: {
+        query: { domain: 'D53.co', type: 'NS', server: 'All' }
+      }
+    end
+    assert_redirected_to comparison_url(Comparison.last)
+    follow_redirect!
+
+    assert_select 'p', text: 'All 9 servers agree'
+    assert_select 'li a[href="#answer-1"]', Query::SERVERS.size
+    assert_select 'td a', text: 'ns1.opticgrid.com', count: 1
+    assert_select 'th', text: 'TTL', count: 0
+    assert_select 'input[name=realtime_query][value=?]',
+                  'http://www.example.com/compare/ns/d53.co'
+  end
+
+  test 'create asks for one type or one server instead of everything' do
+    assert_no_difference('Query.count') do
+      post queries_url, params: {
+        query: { domain: 'd53.co', type: 'All', server: 'All' }
+      }
+    end
+    assert_response :unprocessable_content
+    assert_select 'form p', text: /\AChoose one record type or one server/
+    assert_select 'option[selected]', text: 'All records'
+    assert_select 'option[selected]', text: 'All servers'
+  end
+
   test 'create renders index when invalid' do
     assert_no_difference('Query.count') do
       post queries_url, params: {
@@ -174,10 +203,12 @@ class QueriesControllerTest < ActionDispatch::IntegrationTest
     get query_url(@query)
     assert_select 'a[rel=nofollow][href=?]', '/cloudflare/all/google.com',
                   text: 'See all records for google.com'
+    assert_select 'a[rel=nofollow][href=?]', '/compare/a/google.com',
+                  text: 'Compare on all servers'
 
     @query.update!(domain: '8.8.4.4', type: 'PTR')
     get query_url(@query)
-    assert_select 'a[rel=nofollow]', count: 0
+    assert_select 'a', text: /See all records/, count: 0
   end
 
   test 'show 404s for an unknown query' do

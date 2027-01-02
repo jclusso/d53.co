@@ -6,8 +6,9 @@ class Query::Answer
 
   delegate :domain, :type, :server, :server_ip, to: :query
 
-  def initialize(query)
+  def initialize(query, ttl: true)
     @query = query
+    @ttl = ttl
     @results = query.results.is_a?(Hash) ? query.results : {}
     @json = @results['json'] || query.results
   end
@@ -45,6 +46,7 @@ class Query::Answer
       owner = domain
       raw_records.map do |attributes|
         attributes = { 'type' => type, 'owner' => owner }.merge(attributes)
+        attributes.delete('ttl') unless @ttl
         owner = attributes['name'] if attributes['type'] == 'CNAME'
         Query::Record.new(attributes)
       end
@@ -87,6 +89,18 @@ class Query::Answer
   # The server never said whether the records exist.
   def failed?
     [nil, 'NOERROR', 'NXDOMAIN'].exclude?(status)
+  end
+
+  # Equal for two servers that gave the same answer, whatever order the records
+  # came in and however long each may be cached.
+  def signature
+    [state, status, dnssec_failed?, records.to_set(&:identity)]
+  end
+
+  # Whether the server sent types that aren't stored as records, such as RRSIG.
+  # The zone text still has them and counts every record.
+  def unsupported_records?
+    zone.to_s[/ANSWER: (\d+)/, 1].to_i > raw_records.size
   end
 
   # SRV and TLSA records only exist at names like `_sip._tcp.example.com`.

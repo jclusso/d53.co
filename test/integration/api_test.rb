@@ -182,6 +182,41 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_match(/\A; NXDOMAIN: There are no DNS records .*\n\z/, body)
   end
 
+  test 'a comparison groups servers by answer' do
+    respond = ->(type, server) {
+      raise Dnsruby::ResolvTimeout if server == '9.9.9.9'
+
+      address = server == '8.8.8.8' ? '1.0.0.2' : '1.0.0.1'
+      dns_answer('d53.co', type, "d53.co. 60 IN A #{address}")
+    }
+    with_dns_response(respond) { get '/compare/a/d53.co?format=json' }
+
+    comparison = response.parsed_body
+    assert_equal %w[domain type server duration same_answers answers], comparison.keys
+    assert_equal [7, 1], comparison['same_answers'].map(&:size)
+    assert_equal %w[Google], comparison['same_answers'].last
+    assert_equal Query::SERVERS.keys.map(&:to_s), comparison['answers'].pluck('server')
+    assert_equal 60, comparison.dig('answers', 0, 'answer', 0, 'ttl')
+    assert_equal 'TIMEOUT', comparison.dig('answers', 2, 'status')
+
+    with_dns_response(respond) { get '/compare/a/d53.co', headers: CURL }
+    lines = body.lines(chomp: true)
+    assert_equal '; These servers gave 2 different answers.', lines.first
+    assert_equal ['; Google:', "d53.co\t\tA\t1.0.0.2"], lines[3..4]
+    assert_equal '; No answer from Quad9 (TIMEOUT).', lines.last
+  end
+
+  test 'a comparison that cannot run is explained' do
+    {
+      '/compare/all/d53.co' => 'Choose one record type or one server',
+      '/compare/x/d53.co' => 'Type must be one of A,'
+    }.each do |path, message|
+      assert_no_difference('Query.count') { get path, headers: CURL }
+      assert_response :unprocessable_content
+      assert_match(/\AError: #{message}/, body)
+    end
+  end
+
   test 'no format is cached' do
     [{}, CURL, { 'Accept' => 'application/json' }].each do |headers|
       get '/a/a.testing.d53.co', headers: headers

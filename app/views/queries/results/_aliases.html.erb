@@ -11,7 +11,7 @@
         <span class="text-neutral-400"><span aria-hidden="true">&rarr;</span><span class="sr-only">points to</span></span>
         <div class="min-w-0 grow sm:flex justify-between gap-4">
           <%= render 'queries/results/field', field: target, server: answer.server %>
-          <%= render 'queries/results/field', field: ttl, server: answer.server %>
+          <%= render 'queries/results/field', field: ttl, server: answer.server if ttl %>
         </div>
       </li>
     <% end %>

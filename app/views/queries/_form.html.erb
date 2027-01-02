@@ -7,7 +7,10 @@
   <% end %>
   <div class="grid sm:grid-cols-3 gap-3">
     <%= form.select :type, [['All records', Search::ALL], *Query::TYPES], {}, { class: 'form-field__input' } %>
-    <%= form.select :server, Query::SERVERS.keys, {}, { class: 'form-field__input sm:col-span-2' } %>
+    <%= form.select :server, [['All servers', Search::ALL], *Query::SERVERS.keys], {}, { class: 'form-field__input sm:col-span-2' } %>
   </div>
+  <% @search.errors.full_messages_for(:base).each do |message| %>
+    <p role="alert" class="text-sm text-rose-400"><%= message %></p>
+  <% end %>
   <%= form.submit 'Search' %>
 <% end %>

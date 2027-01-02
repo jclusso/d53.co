@@ -8,6 +8,7 @@
 #  duration   :integer
 #  kind       :string           not null
 #  server     :string
+#  type       :string
 #  created_at :datetime         not null
 #  updated_at :datetime         not null
 #  session_id :string
@@ -24,11 +25,7 @@ class Overview < QueryGroup
   def self.look_up!(query)
     new(query.slice(:domain, :server, :session_id)) do |overview|
       types = query.ip_address? ? %w[PTR] : TYPES
-      types.each do |type|
-        overview.queries.build(
-          **query.slice(:domain, :server, :session_id), type: type
-        )
-      end
+      overview.build_queries(query, types.map { |type| { type: type } })
       overview.look_up!
     end
   end

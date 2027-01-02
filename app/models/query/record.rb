@@ -33,6 +33,7 @@ class Query::Record
   TLSA_MATCHING_TYPES = {
     0 => 'exact match', 1 => 'SHA-256', 2 => 'SHA-512'
   }.freeze
+  NAMES = %w[owner name exchange target mname rname replacement].freeze
   NAPTR_LOOKUPS = { 's' => 'SRV', 'a' => 'A' }.freeze
 
   def initialize(attributes)
@@ -46,7 +47,18 @@ class Query::Record
   def stacked? = STACKED_TYPES.include?(type)
 
   def fields
-    @fields ||= [*type_fields, duration('TTL', 'ttl')]
+    @fields ||= [
+      *type_fields, (duration('TTL', 'ttl') if @attributes.key?('ttl'))
+    ].compact
+  end
+
+  # What makes this a different record from another. Names ignore case, but the
+  # target of a URI record is a URL.
+  def identity
+    names = type == 'URI' ? %w[owner] : NAMES
+    @attributes.except('ttl').to_h do |key, value|
+      [key, names.include?(key) ? value.to_s.downcase : value]
+    end
   end
 
   def sort_key

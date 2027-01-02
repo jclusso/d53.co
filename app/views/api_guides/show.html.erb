@@ -99,6 +99,29 @@
   </section>
 
   <section class="space-y-3">
+    <h2 class="text-xl text-lime-500 font-semibold">All servers</h2>
+    <p>
+      Put <code>compare</code> before the type to ask every server. It counts as
+      <%= Comparison::SERVERS.size %> lookups and takes one type at a time.
+    </p>
+    <%= render 'example', code: "curl 'https://d53.co/compare/a/google.com?format=json'", output: <<~JSON.chomp %>
+      {
+        "domain": "google.com",
+        "type": "A",
+        "server": "All",
+        "duration": 40,
+        "same_answers": [["Cloudflare", "Google"], ["Quad9"]],
+        "answers": [...]
+      }
+    JSON
+    <%= render 'fields', fields: {
+      'same_answers' => "Servers grouped by the answer they gave, without any that didn't answer. TTLs aren't compared. Different answers can be normal, since many sites vary them by place.",
+      'answers' => 'One result for each server, in the same form as a single lookup.'
+    } %>
+    <p>In text, records are listed under the servers that gave them, and the TTL is left blank.</p>
+  </section>
+
+  <section class="space-y-3">
     <h2 class="text-xl text-lime-500 font-semibold">Errors and limits</h2>
     <%= render 'example', code: 'curl https://d53.co/mx/a..b', output: "Error: Domain can't have an empty label" %>
     <%= render 'fields', fields: {

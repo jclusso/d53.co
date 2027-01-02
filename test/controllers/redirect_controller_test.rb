@@ -32,6 +32,26 @@ class RedirectControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'should compare every server' do
+    with_dns_response(->(type, _) { dns_answer(@domain, type) }) do
+      get "/compare/Mx/#{@domain}"
+    end
+
+    comparison = Comparison.last
+    assert_redirected_to comparison_path(comparison)
+    assert_equal 'MX', comparison.type
+    assert comparison.session_id.present?
+  end
+
+  test 'should 404 a comparison of everything or nothing' do
+    assert_no_difference('Query.count') do
+      %w[/compare/all/d53.co /compare/x/d53.co /compare/a/a..b /compare/d53.co].each do |path|
+        get path
+        assert_response :not_found, path
+      end
+    end
+  end
+
   test 'should 404 unless type and domain' do
     get "/#{@domain}"
     assert_response :not_found
@@ -124,6 +144,7 @@ class RedirectControllerTest < ActionDispatch::IntegrationTest
 
       assert_no_difference('Query.count') do
         get "/all/#{@domain}", headers: headers
+        get "/compare/a/#{@domain}", headers: headers
       end
       assert_response :service_unavailable
     end
