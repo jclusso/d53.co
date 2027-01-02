@@ -212,6 +212,8 @@ GEM
     nokogiri (1.20.0)
       mini_portile2 (~> 2.8.2)
       racc (~> 1.4)
+    offshoot (0.1.0)
+      railties (>= 8.1)
     parallel (2.3.0)
     parser (3.3.13.0)
       ast (~> 2.4.1)
@@ -363,6 +365,7 @@ DEPENDENCIES
   faker
   importmap-rails
   minitest-retry
+  offshoot
   pg (~> 1.7)
   puma (>= 5.0)
   rails!
