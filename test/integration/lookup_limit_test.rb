@@ -44,7 +44,7 @@ class LookupLimitTest < ActionDispatch::IntegrationTest
     assert_response :too_many_requests
     assert_equal '60', response.headers['Retry-After']
     assert_equal 'text/html', response.media_type
-    assert_select 'turbo-frame#results p', text: /100 lookups a minute/
+    assert_select 'p', text: /100 lookups a minute/
   end
 
   test 'pages that run no lookup are not limited' do

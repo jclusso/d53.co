@@ -1,0 +1,17 @@
+<section class="space-y-2">
+  <h3 class="<%= heading ? 'text-lime-500 font-semibold' : 'sr-only' %>">
+    <%= render 'queries/results/heading', type: type, owner: records.first.owner %>
+  </h3>
+  <div class="divide-y divide-neutral-700">
+    <% records.each do |record| %>
+      <dl class="py-3 first:pt-0 last:pb-0 space-y-2">
+        <% record.fields.each do |field| %>
+          <div class="grid grid-cols-[7rem_1fr] sm:grid-cols-[11rem_1fr] gap-3">
+            <dt class="text-neutral-400"><%= field.label %></dt>
+            <dd class="min-w-0"><%= render 'queries/results/field', field: field, server: answer.server %></dd>
+          </div>
+        <% end %>
+      </dl>
+    <% end %>
+  </div>
+</section>

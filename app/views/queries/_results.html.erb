@@ -1,0 +1,30 @@
+<%
+  views = { 'table' => 'Table', 'json' => 'JSON' }
+  views['zone'] = 'Zone' if answer.zone
+  view = 'table' unless views.key?(view)
+%>
+<%# Links inside go to new lookups, so they have to leave the frame. %>
+<%= turbo_frame_tag :results, target: '_top',
+  class: "block bg-black p-4 rounded-lg sm:text-lg border-2 border-neutral-800 overflow-hidden" do %>
+  <div class="flex justify-between items-center">
+    <h2 class="text-lime-500 font-semibold">Results</h2>
+    <nav aria-label="Result format" class="flex text-sm rounded-lg overflow-hidden border border-lime-500">
+      <% views.each do |name, label| %>
+        <%= link_to label, query_path(query, view: name),
+          data: { turbo_frame: 'results' },
+          aria: { current: ('page' if view == name) },
+          autofocus: view == name && turbo_frame_request?,
+          class: class_names(
+            'px-3 py-1 tracking-wider uppercase outline-white -outline-offset-2 focus-visible:outline-2',
+            'bg-lime-500 text-black font-semibold' => view == name,
+            'text-neutral-300 font-medium hover:text-white' => view != name
+          ) %>
+      <% end %>
+    </nav>
+  </div>
+  <% if view == 'table' %>
+    <%= render 'queries/results/table', answer: answer %>
+  <% else %>
+    <pre data-controller="highlight" data-highlight-server-value="<%= query.server.downcase %>" class="mt-1 opacity-0 transition"><code class="<%= view == 'zone' ? 'language-dns' : 'language-json' %>"><%= view == 'zone' ? answer.zone : answer.json %></code></pre>
+  <% end %>
+<% end %>

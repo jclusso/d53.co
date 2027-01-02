@@ -1,0 +1,29 @@
+<div class="min-w-0 space-y-1">
+  <% field.values.each do |value| %>
+    <% if field.format == :duration %>
+      <div class="whitespace-nowrap">
+        <%= readable_duration(value) %>
+        <% if value >= 60 %>
+          <span class="text-neutral-400"><%= value %>s</span>
+        <% end %>
+      </div>
+    <% else %>
+      <div class="flex items-start gap-2">
+        <% if (path = follow_up_path(field.lookup, value, server: server)) %>
+          <%= link_to value, path,
+            title: "Look up #{field.lookup} records",
+            class: 'min-w-0 wrap-anywhere text-lime-400 underline hover:no-underline outline-lime-500 outline-offset-2 focus-visible:outline-2' %>
+        <% else %>
+          <span class="whitespace-pre-wrap <%= field.format == :text ? 'min-w-0 wrap-anywhere' : 'wrap-break-word' %>"><%= value %></span>
+        <% end %>
+        <%= render 'queries/results/copy', value: value if field.format == :text %>
+        <% if field.note && field.format == :plain %>
+          <span class="text-neutral-400">(<%= field.note %>)</span>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+  <% if field.note && field.format == :text %>
+    <div class="text-neutral-400"><%= field.note %></div>
+  <% end %>
+</div>

@@ -1,0 +1,10 @@
+<div class="space-y-1">
+  <p class="text-base sm:text-lg font-semibold"><%= answer_state_text(answer, :title) %></p>
+  <p class="text-neutral-300 wrap-anywhere"><%= answer_state_text(answer, :body) %></p>
+  <% if answer.needs_service_name? %>
+    <p class="text-neutral-300 wrap-anywhere">
+      <%= t('queries.service_name_html', type: answer.type,
+        example: "#{answer.type == 'SRV' ? '_sip._tcp' : '_443._tcp'}.#{answer.domain}") %>
+    </p>
+  <% end %>
+</div>

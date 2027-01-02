@@ -139,28 +139,121 @@ class QueriesControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test 'show defaults to the json view' do
+  test 'show defaults to the table view' do
     get query_url(@query)
+    assert_select 'nav a[aria-current=page]', text: 'Table'
+    assert_select 'table td a[href=?]', '/cloudflare/ptr/142.250.80.46',
+                  text: '142.250.80.46'
+    assert_select 'table button[value=?]', '142.250.80.46'
+    assert_select 'table td', text: /5 min\s+300s/
+  end
+
+  test 'show ignores an unknown view' do
+    get query_url(@query, view: 'xml')
+    assert_select 'nav a[aria-current=page]', text: 'Table'
+  end
+
+  test 'show renders the json view' do
+    get query_url(@query, view: 'json')
     assert_select 'code.language-json', text: /142\.250\.80\.46/
-    assert_select 'a.bg-lime-500', text: 'JSON'
+    assert_select 'nav a[aria-current=page]', text: 'JSON'
   end
 
   test 'show renders the zone view' do
     get query_url(@query, view: 'zone')
     assert_select 'code.language-dns', text: /google\.com\.\s+300\s+IN\s+A/
-    assert_select 'a.bg-lime-500', text: 'ZONE'
+    assert_select 'nav a[aria-current=page]', text: 'Zone'
   end
 
   test 'show remembers the last view' do
     get query_url(@query, view: 'zone')
     get query_url(queries(:dnssec_failed))
     assert_select 'code.language-dns'
+
+    get query_url(@query, view: 'json')
+    get query_url(queries(:dnssec_failed))
+    assert_select 'code.language-json'
   end
 
-  test 'show hides the view toggle without a zone' do
+  test 'show falls back to the table without a zone' do
     get query_url(queries(:two), view: 'zone')
-    assert_select 'a', text: 'ZONE', count: 0
-    assert_select 'code.language-json', text: /TIMEOUT/
+    assert_select 'nav a', text: 'Zone', count: 0
+    assert_select 'span', text: 'TIMEOUT'
+    assert_select 'p', text: /Google \(8\.8\.8\.8\) didn't answer in time/
+  end
+
+  test 'show sorts mx records by preference' do
+    show_answer(
+      'MX',
+      [
+        { type: 'MX', exchange: 'b.d53.co', preference: 20, ttl: 60 },
+        { type: 'MX', exchange: 'a.d53.co', preference: 10, ttl: 60 }
+      ]
+    )
+    assert_equal(
+      %w[a.d53.co b.d53.co], css_select('tbody td a').map { |link| link.text.strip }
+    )
+    assert_select 'a[href="/cloudflare/a/a.d53.co"]'
+  end
+
+  test 'show escapes and joins txt values' do
+    show_answer(
+      'TXT', [{ type: 'TXT', strings: ['<b>one', ' two</b>'], ttl: 60 }]
+    )
+    assert_select 'td b', count: 0
+    assert_select 'td button[value=?]', '<b>one two</b>'
+    assert_select 'td', text: /2 strings joined/
+  end
+
+  test 'show explains a cname chain' do
+    show_answer(
+      'A',
+      [
+        { type: 'CNAME', name: 'cdn.d53.co', ttl: 60 },
+        { type: 'A', address: '1.2.3.4', ttl: 60 }
+      ]
+    )
+    assert_select 'ol li', 2
+    assert_select 'ol li a', text: 'cdn.d53.co'
+    assert_select 'caption', text: /A records for\s+cdn\.d53\.co/
+  end
+
+  test 'show labels the fields of a long record' do
+    show_answer(
+      'SOA',
+      [
+        {
+          type: 'SOA', mname: 'ns1.d53.co', rname: 'dns.d53.co', serial: 1,
+          refresh: 900, retry: 900, expire: 1800, minimum: 60, ttl: 30
+        }
+      ]
+    )
+    assert_select 'dt', text: 'Contact'
+    assert_select 'dd', text: /dns@d53\.co/
+  end
+
+  test 'show does not link a name the lookup route rejects' do
+    show_answer('PTR', [{ type: 'CNAME', name: '1.0/25.2.0.192.in-addr.arpa', ttl: 60 }])
+    assert_select 'ol span', text: '1.0/25.2.0.192.in-addr.arpa'
+  end
+
+  test 'show explains an empty answer' do
+    show_answer('SRV', nil)
+    assert_select 'p', text: 'No SRV records'
+    assert_select 'code', text: '_sip._tcp.d53.co'
+  end
+
+  test 'show renders the oldest stored results' do
+    query = Query.create!(
+      domain: 'd53.co', type: 'A', server: 'Cloudflare',
+      results: [{ address: '1.2.3.4', ttl: 60 }]
+    )
+    get query_url(query)
+    assert_select 'td a', text: '1.2.3.4'
+    assert_select 'nav a', text: 'Zone', count: 0
+
+    get query_url(query, view: 'json')
+    assert_select 'code.language-json', text: /1\.2\.3\.4/
   end
 
   test 'show warns when dnssec validation failed' do
@@ -216,5 +309,15 @@ class QueriesControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :not_found
+  end
+
+  private
+
+  def show_answer(type, answer)
+    query = Query.create!(
+      domain: 'd53.co', type: type, server: 'Cloudflare',
+      results: { json: { status: 'NOERROR', answer: answer }.compact, zone: 'zone' }
+    )
+    get query_url(query)
   end
 end
