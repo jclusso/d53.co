@@ -1,0 +1,47 @@
+<% content_for :title, @overview.title %>
+<div class="space-y-8">
+  <%= render 'queries/form' %>
+  <%= render 'queries/summary', lookup: @overview %>
+
+  <% if @overview.dnssec_failure %>
+    <%= render 'queries/results/dnssec_warning', answer: @overview.dnssec_failure %>
+  <% end %>
+
+  <section class="bg-black p-4 rounded-lg sm:text-lg border-2 border-neutral-800 overflow-hidden">
+    <h2 class="text-lime-500 font-semibold">Results</h2>
+    <%= render layout: 'queries/results/copyable' do %>
+      <ul class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <% @overview.answers.each do |answer| %>
+          <%= render 'queries/results/tile', query: answer.query, answer: answer, name: answer.type,
+            note: record_count(answer) %>
+        <% end %>
+      </ul>
+
+      <% if (aliased = @overview.aliased_answer) %>
+        <%= render 'queries/results/aliases', answer: aliased %>
+      <% end %>
+      <% @overview.answers_with_records.each do |answer| %>
+        <%= render 'queries/results/groups', answer: answer, heading: true %>
+      <% end %>
+
+      <% if @overview.answers_with_records.none? %>
+        <% if (nonexistent = @overview.nonexistent_answer) %>
+          <%= render 'queries/results/state', answer: nonexistent %>
+        <% elsif @overview.failures.empty? %>
+          <p class="text-neutral-300 wrap-anywhere"><%= @overview.domain %> has none of these records.</p>
+        <% end %>
+      <% end %>
+
+      <% @overview.failures.each do |_, answers| %>
+        <section class="p-4 rounded-lg border border-amber-400 space-y-1">
+          <h3 class="text-amber-400 font-semibold">No answer for <%= answers.map(&:type).to_sentence %></h3>
+          <%= render 'queries/results/state', answer: answers.first %>
+        </section>
+      <% end %>
+    <% end %>
+  </section>
+
+  <%= render 'queries/links', lookup: @overview, realtime_url: overview_shortcut_url(@overview.redirect_params) %>
+</div>
+
+<%= render 'queries/footer', lookup: @overview, removable: true %>

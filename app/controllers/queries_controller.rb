@@ -7,10 +7,10 @@ class QueriesController < ApplicationController
   before_action :set_owned_query, only: :destroy
 
   def index
-    @queries = Query.for_session(session.id.to_s).order(created_at: :desc)
-
-    @query = Query.new(@queries.first&.slice(:type, :server))
-    @limit = params[:limit].to_i.clamp(25, 500)
+    @recent = SessionHistory.recent(
+      session.id.to_s, limit: params[:limit].to_i.clamp(25, 500)
+    )
+    @query = Query.new(@recent.first&.slice(:type, :server))
   end
 
   def show
@@ -48,7 +48,7 @@ class QueriesController < ApplicationController
   end
 
   def set_owned_query
-    @query = Query.for_session(session.id.to_s).find(params[:id])
+    @query = Query.ungrouped.for_session(session.id.to_s).find(params[:id])
   end
 
   def query_params

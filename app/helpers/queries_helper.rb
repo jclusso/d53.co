@@ -23,6 +23,12 @@ module QueriesHelper
     redirect_path(query.redirect_params)
   end
 
+  # An alias isn't one of the records that were asked for.
+  def record_count(answer)
+    count = (answer.records - answer.aliases).size
+    count.zero? ? 'None' : pluralize(count, 'record')
+  end
+
   def answer_state_text(answer, key)
     t(
       "queries.states.#{answer.state}.#{key}",

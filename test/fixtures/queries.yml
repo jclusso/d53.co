@@ -2,21 +2,27 @@
 #
 # Table name: queries
 #
-#  id            :uuid             not null, primary key
-#  dnssec_failed :boolean
-#  domain        :string
-#  duration      :integer
-#  results       :json             not null
-#  server        :string
-#  server_ip     :string
-#  type          :string
-#  created_at    :datetime         not null
-#  updated_at    :datetime         not null
-#  session_id    :string
+#  id             :uuid             not null, primary key
+#  dnssec_failed  :boolean
+#  domain         :string
+#  duration       :integer
+#  results        :json             not null
+#  server         :string
+#  server_ip      :string
+#  type           :string
+#  created_at     :datetime         not null
+#  updated_at     :datetime         not null
+#  query_group_id :uuid
+#  session_id     :string
 #
 # Indexes
 #
+#  index_queries_on_query_group_id             (query_group_id) WHERE (query_group_id IS NOT NULL)
 #  index_queries_on_session_id_and_created_at  (session_id,created_at DESC)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (query_group_id => query_groups.id)
 #
 
 one:

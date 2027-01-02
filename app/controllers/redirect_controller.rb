@@ -1,8 +1,6 @@
 class RedirectController < ApplicationController
   include LimitsLookups
-
-  # Runs before the limit so a refused prefetch doesn't count towards it.
-  prepend_before_action :refuse_prefetch
+  include RefusesPrefetch
 
   def create
     query = Query.new(params.permit(:server, :type, :domain_name))
@@ -17,20 +15,5 @@ class RedirectController < ApplicationController
     else
       not_found
     end
-  end
-
-  private
-
-  # A lookup saves a row, so it waits for a real visit. Turbo sends
-  # X-Sec-Purpose and browsers send Sec-Purpose, or Purpose in older versions.
-  # A browser drops a prefetch that gets a 503 and asks again when visiting.
-  def refuse_prefetch
-    prefetch = %w[X-Sec-Purpose Sec-Purpose Purpose].any? do |header|
-      request.headers[header].to_s.include?('prefetch')
-    end
-    return unless prefetch
-
-    response.headers['Cache-Control'] = 'no-store'
-    head :service_unavailable
   end
 end

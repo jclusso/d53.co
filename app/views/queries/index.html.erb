@@ -1,6 +1,6 @@
-<%= render 'form' %>
+<%= render 'queries/form' %>
 
-<% if @queries.present? %>
+<% if @recent.present? %>
   <div class="space-y-4 mt-10">
     <h2 class="text-3xl text-neutral-200 font-semibold">Recent</h2>
     <div class="overflow-x-auto sm:text-lg">
@@ -14,7 +14,7 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-neutral-800">
-          <%= render @queries.limit(@limit) %>
+          <%= render partial: 'queries/query', collection: @recent %>
         </tbody>
       </table>
     </div>

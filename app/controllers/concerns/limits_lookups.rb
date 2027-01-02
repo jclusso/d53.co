@@ -8,8 +8,17 @@ module LimitsLookups
   LIMIT = 100
   PERIOD = 1.minute
 
+  # Rails counts requests, so this counts the lookups each one runs instead.
+  Budget = Data.define(:controller) do
+    def increment(key, _amount, **)
+      STORE.increment(key, controller.lookups_per_request, **)
+    end
+  end
+
   included do
-    rate_limit to: LIMIT, within: PERIOD, only: :create, store: STORE,
+    class_attribute :lookups_per_request, default: 1, instance_accessor: false
+
+    rate_limit to: LIMIT, within: PERIOD, only: :create, store: Budget.new(self),
                scope: 'lookups', by: -> { ClientAddress.new(request).to_s },
                with: :too_many_lookups
   end

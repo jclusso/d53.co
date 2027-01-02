@@ -1,9 +1,6 @@
 require 'test_helper'
 
 class LookupLimitTest < ActionDispatch::IntegrationTest
-  setup { LimitsLookups::STORE.clear }
-  teardown { LimitsLookups::STORE.clear }
-
   test 'the form and shortcuts share one limit' do
     use_up_limit(from: '203.0.113.1', leaving: 2)
 
@@ -17,6 +14,28 @@ class LookupLimitTest < ActionDispatch::IntegrationTest
       assert_response :too_many_requests
 
       get '/a/a.testing.d53.co', headers: via_cloudflare('203.0.113.1')
+      assert_response :too_many_requests
+    end
+  end
+
+  test 'a page of several lookups uses one for each' do
+    use_up_limit(from: '203.0.113.1', leaving: Overview::TYPES.size)
+
+    get '/all/8.8.4.4', headers: via_cloudflare('203.0.113.1')
+    assert_response :redirect
+    assert_no_difference('Query.count') do
+      search(from: '203.0.113.1')
+      assert_response :too_many_requests
+    end
+  end
+
+  test 'a page of several lookups is refused when too few are left' do
+    use_up_limit(from: '203.0.113.1', leaving: Overview::TYPES.size - 1)
+
+    assert_no_difference('Query.count') do
+      post overviews_path, headers: via_cloudflare('203.0.113.1'), params: {
+        query: { domain: '8.8.4.4', server: 'Cloudflare' }
+      }
       assert_response :too_many_requests
     end
   end

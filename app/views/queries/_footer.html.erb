@@ -1,0 +1,8 @@
+<div class="flex p-4 text-xs text-neutral-600 justify-between">
+  <% if removable && lookup.owned_by?(session.id.to_s) %>
+    <%= button_to "Remove", lookup, method: :delete,
+      form: { data: { turbo_confirm: "Are you sure?" } },
+      class: 'hover:underline text-neutral-600 transition hover:text-white' %>
+  <% end %>
+  <div class="only:w-full only:text-center"><%= time_tag(lookup.created_at, format: "%m/%d/%Y %l:%M%p %Z") %></div>
+</div>

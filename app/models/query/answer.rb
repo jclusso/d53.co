@@ -70,6 +70,11 @@ class Query::Answer
     end
   end
 
+  # The server never said whether the records exist.
+  def failed?
+    [nil, 'NOERROR', 'NXDOMAIN'].exclude?(status)
+  end
+
   # SRV and TLSA records only exist at names like `_sip._tcp.example.com`.
   def needs_service_name?
     %w[SRV TLSA].include?(type) && !domain.start_with?('_') &&
