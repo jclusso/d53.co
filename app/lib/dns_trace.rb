@@ -180,21 +180,18 @@ class DNSTrace < DNSLookup
   # Alternates between IPv4 and IPv6, and between servers, so one that is down
   # or can't be reached doesn't use up every attempt.
   def in_turn(nameservers)
-    ipv4, ipv6 = nameservers.flat_map { |nameserver|
-      nameserver.addresses.map { |address| [nameserver, address] }
-    }.partition { |_, address| address.exclude?(':') }.
-      map { |addresses| one_per_server(addresses) }
-    ipv6.rotate!
+    ipv4 = one_per_server(nameservers) { |address| address.exclude?(':') }
+    ipv6 = one_per_server(nameservers.rotate) { |address| address.include?(':') }
 
     Array.new([ipv4.size, ipv6.size].max) { |i| [ipv4[i], ipv6[i]] }.
       flatten(1).compact
   end
 
-  # Every server's first address, then every server's second.
-  def one_per_server(addresses)
-    servers = addresses.group_by(&:first).values
-    Array.new(servers.map(&:size).max.to_i) { |i| servers.filter_map { |list| list[i] } }.
-      flatten(1)
+  # Every server's first address that the block accepts, then every second one.
+  def one_per_server(nameservers, &)
+    nameservers.flat_map { |nameserver|
+      nameserver.addresses.select(&).map.with_index { |address, i| [i, nameserver, address] }
+    }.group_by(&:first).sort.flat_map { |_, addresses| addresses.map { |_, *pair| pair } }
   end
 
   def answer

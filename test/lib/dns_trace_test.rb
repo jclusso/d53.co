@@ -164,6 +164,18 @@ class DNSTraceTest < ActiveSupport::TestCase
     end
   end
 
+  test 'tries the first IPv6 address of every server before a second one' do
+    nameservers = {
+      'ns1.example.com' => %w[9.0.1.1 2606:4700::11 2606:4700::12],
+      'ns2.example.com' => %w[9.0.2.1 2606:4700::21 2606:4700::22]
+    }
+    with_dns_servers(ROOT => ->(*) { dns_referral('example.com', nameservers) }, '2606:4700::11' => method(:answer)) do
+      json = trace[:json]
+      assert_equal '2606:4700::11', json[:from]
+      assert_equal %w[9.0.1.1 2606:4700::21 9.0.2.1], json[:trace].last[:failures].pluck(:address)
+    end
+  end
+
   test 'tries every resolved server before a second address of one' do
     addresses = {
       'ns1.example.net' => %w[9.0.1.1 9.0.1.2], 'ns2.example.net' => %w[9.0.2.1 9.0.2.2],
