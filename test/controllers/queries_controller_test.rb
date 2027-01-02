@@ -90,6 +90,42 @@ class QueriesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 12, query.duration
   end
 
+  test 'the form starts with a and cloudflare' do
+    get root_url
+    assert_select 'select[name="query[type]"] option[selected]', text: 'A'
+    assert_select 'select[name="query[server]"] option[selected]', text: 'Cloudflare'
+    assert_select 'select[name="query[type]"] option:first-child', text: 'All records'
+  end
+
+  test 'create looks up every type' do
+    assert_difference('Query.count', Overview::TYPES.size) do
+      post queries_url, params: {
+        query: { domain: 'https://D53.co/', type: 'All', server: 'Cloudflare' }
+      }
+    end
+    assert_redirected_to overview_url(Overview.last)
+    follow_redirect!
+
+    assert_select 'span', text: 'All'
+    assert_select 'h3', text: /NS records for\s+d53\.co/
+    assert_select 'dt', text: 'Primary server'
+    assert_select 'select[name="query[type]"] option[selected]', text: 'All records'
+    assert_select 'input[name=realtime_query][value=?]',
+                  'http://www.example.com/cloudflare/all/d53.co'
+  end
+
+  test 'create keeps the choice of every type when the domain is invalid' do
+    assert_no_difference('Query.count') do
+      post queries_url, params: {
+        query: { domain: 'a..b', type: 'All', server: 'Google' }
+      }
+    end
+    assert_response :unprocessable_content
+    assert_select 'form p', text: "Domain can't have an empty label"
+    assert_select 'select[name="query[type]"] option[selected]', text: 'All records'
+    assert_select 'select[name="query[server]"] option[selected]', text: 'Google'
+  end
+
   test 'create renders index when invalid' do
     assert_no_difference('Query.count') do
       post queries_url, params: {
@@ -132,6 +168,16 @@ class QueriesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select 'span', text: @query.domain
     assert_select 'span', text: '1,234 ms'
+  end
+
+  test 'show links to all records without letting crawlers follow' do
+    get query_url(@query)
+    assert_select 'a[rel=nofollow][href=?]', '/cloudflare/all/google.com',
+                  text: 'See all records for google.com'
+
+    @query.update!(domain: '8.8.4.4', type: 'PTR')
+    get query_url(@query)
+    assert_select 'a[rel=nofollow]', count: 0
   end
 
   test 'show 404s for an unknown query' do

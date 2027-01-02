@@ -13,13 +13,7 @@ Rails.application.routes.draw do
   root 'queries#index'
   resources :queries, only: %i[index create show destroy]
 
-  resources :overviews, only: %i[create show destroy]
-
-  get '(:server)/all/:domain_name' => 'overviews/shortcuts#create',
-      constraints: {
-        server: Regexp.new(Query::SERVERS.keys.join('|'), 'i'),
-        domain_name: /([^\/]+?)(?=\.json|\.html|$|\/)/
-      }, as: :overview_shortcut
+  resources :overviews, only: %i[show destroy]
 
   resource :api_guide, only: :show, path: 'api'
 
@@ -27,7 +21,7 @@ Rails.application.routes.draw do
   get '(:server)/:type/:domain_name' => 'redirect#create',
       constraints: {
         server: Regexp.new(Query::SERVERS.keys.join('|'), 'i'),
-        type: Regexp.new(Query::TYPES.join('|'), 'i'),
+        type: Regexp.new([Search::ALL, *Query::TYPES].join('|'), 'i'),
         domain_name: domain_name
       }, as: :redirect
 

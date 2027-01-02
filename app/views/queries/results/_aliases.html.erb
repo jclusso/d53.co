@@ -1,5 +1,8 @@
 <section class="space-y-2">
-  <h3 class="text-lime-500 font-semibold">Alias chain (CNAME)</h3>
+  <div class="flex justify-between gap-4">
+    <h3 class="text-lime-500 font-semibold">Alias chain (CNAME)</h3>
+    <%= local_assigns[:full_response] %>
+  </div>
   <ol class="space-y-2">
     <li class="wrap-anywhere"><%= answer.aliases.first.owner %></li>
     <% answer.aliases.each do |record| %>

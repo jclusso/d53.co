@@ -1,0 +1,12 @@
+<%# The links that run more lookups are marked nofollow so crawlers leave them alone. %>
+<% link = 'underline hover:no-underline hover:text-white transition outline-lime-500 outline-offset-2 focus-visible:outline-2' %>
+<% group = query.query_group %>
+<nav aria-label="Related lookups" class="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-neutral-400">
+  <% if group %>
+    <%= link_to group, class: link do %><span aria-hidden="true">&larr;</span> <%= group.title %><% end %>
+  <% end %>
+  <% unless group.is_a?(Overview) || query.ip_address? %>
+    <%= link_to "See all records for #{query.domain}",
+      redirect_path(query.redirect_params.merge(type: 'all')), rel: 'nofollow', class: [link, 'wrap-anywhere'] %>
+  <% end %>
+</nav>

@@ -18,24 +18,22 @@ class LookupLimitTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test 'a page of several lookups uses one for each' do
-    use_up_limit(from: '203.0.113.1', leaving: Overview::TYPES.size)
+  test 'looking up all records uses one for each type' do
+    use_up_limit(from: '203.0.113.1', leaving: Overview::TYPES.size + 1)
 
     get '/all/8.8.4.4', headers: via_cloudflare('203.0.113.1')
     assert_response :redirect
-    assert_no_difference('Query.count') do
-      search(from: '203.0.113.1')
-      assert_response :too_many_requests
-    end
+    search(from: '203.0.113.1')
+    assert_response :redirect
+    search(from: '203.0.113.1')
+    assert_response :too_many_requests
   end
 
-  test 'a page of several lookups is refused when too few are left' do
+  test 'looking up all records is refused when too few are left' do
     use_up_limit(from: '203.0.113.1', leaving: Overview::TYPES.size - 1)
 
     assert_no_difference('Query.count') do
-      post overviews_path, headers: via_cloudflare('203.0.113.1'), params: {
-        query: { domain: '8.8.4.4', server: 'Cloudflare' }
-      }
+      search(from: '203.0.113.1', domain: '8.8.4.4', type: 'All')
       assert_response :too_many_requests
     end
   end
@@ -79,9 +77,9 @@ class LookupLimitTest < ActionDispatch::IntegrationTest
     { 'Fly-Client-IP' => '172.68.1.1', 'CF-Connecting-IP' => ip }
   end
 
-  def search(from:, domain: 'a.testing.d53.co')
+  def search(from:, domain: 'a.testing.d53.co', type: 'A')
     post queries_path, headers: via_cloudflare(from), params: {
-      query: { domain: domain, server: 'Cloudflare', type: 'A' }
+      query: { domain: domain, server: 'Cloudflare', type: type }
     }
   end
 

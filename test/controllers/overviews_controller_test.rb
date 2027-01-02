@@ -1,30 +1,32 @@
 require 'test_helper'
 
 class OverviewsControllerTest < ActionDispatch::IntegrationTest
-  test 'create looks up every type and shows them together' do
-    post overviews_url, params: {
-      query: { domain: 'https://D53.co/', type: 'PTR', server: 'Cloudflare' }
-    }
-    assert_redirected_to overview_url(Overview.last)
-    follow_redirect!
+  test 'show links each type to its section and each section to its lookup' do
+    respond = ->(type, _) {
+      raise Dnsruby::ResolvTimeout if type == 'TXT'
 
-    assert_select 'span', text: 'All'
-    assert_select 'li a[href^="/queries/"]', Overview::TYPES.size
-    assert_select 'caption', text: /NS records for\s+d53\.co/
-    assert_select 'dt', text: 'Primary server'
-    assert_select 'input[name=realtime_query][value=?]',
-                  'http://www.example.com/cloudflare/all/d53.co'
+      dns_answer('d53.co', type, *('d53.co. 300 IN A 1.2.3.4' if type == 'A'))
+    }
+    overview = show_overview(respond)
+
+    assert_select 'li a[href="#a"]', text: /A\s+1 record/
+    assert_select 'section#a caption', text: /A records for\s+d53\.co/
+    assert_select 'section#a a[href=?]',
+                  query_path(overview.queries.find_by(type: 'A'), view: 'json'),
+                  text: 'JSON / Zone'
+    assert_select 'li a[href="#failed-timeout"]', text: /TXT\s+TIMEOUT/
+    assert_select '#failed-timeout h3 a[href=?]',
+                  query_path(overview.queries.find_by(type: 'TXT')), text: 'TXT'
+    assert_select 'li', text: /NS\s+None/
+    assert_select 'li a', 2
   end
 
-  test 'create shows why a domain is invalid' do
-    assert_no_difference('Query.count') do
-      post overviews_url, params: {
-        query: { domain: 'a..b', type: 'MX', server: 'Cloudflare' }
-      }
-    end
-    assert_response :unprocessable_content
-    assert_select 'form p', text: "Domain can't have an empty label"
-    assert_select 'select[name="query[type]"] option[selected]', text: 'MX'
+  test 'show leads an alias to its chain' do
+    cname = 'd53.co. 300 IN CNAME cdn.d53.co.'
+    show_overview(->(type, _) { dns_answer('d53.co', type, cname) })
+    assert_select 'li a[href="#cname"]', text: /CNAME/
+    assert_select '#cname ol li a', text: 'cdn.d53.co'
+    assert_select 'p', text: 'cdn.d53.co has no other records of these types.'
   end
 
   test 'show separates failed lookups from empty ones' do
@@ -38,7 +40,6 @@ class OverviewsControllerTest < ActionDispatch::IntegrationTest
     assert_select 'td a', text: '1.2.3.4'
     assert_select 'h3', text: 'No answer for MX and TXT'
     assert_select 'li a', text: /MX\s+TIMEOUT/
-    assert_select 'li a', text: /NS\s+None/
   end
 
   test 'show explains a domain that does not exist once' do
@@ -49,27 +50,6 @@ class OverviewsControllerTest < ActionDispatch::IntegrationTest
   test 'show says when a name has none of the records' do
     show_overview(->(type, _) { dns_answer('d53.co', type) })
     assert_select 'p', text: 'd53.co has none of these records.'
-  end
-
-  test 'show does not call an alias without other records empty' do
-    cname = 'd53.co. 300 IN CNAME cdn.d53.co.'
-    show_overview(->(type, _) { dns_answer('d53.co', type, cname) })
-    assert_select 'ol li a', text: 'cdn.d53.co'
-    assert_select 'p', text: 'cdn.d53.co has no other records of these types.'
-  end
-
-  test 'the form is accepted without JavaScript' do
-    ActionController::Base.allow_forgery_protection = true
-    get root_url
-    token = css_select('form input[name=authenticity_token]').first['value']
-    with_dns_response(->(type, _) { dns_answer('d53.co', type) }) do
-      post overviews_url, params: {
-        authenticity_token: token, query: { domain: 'd53.co', server: 'Google' }
-      }
-    end
-    assert_redirected_to overview_url(Overview.last)
-  ensure
-    ActionController::Base.allow_forgery_protection = false
   end
 
   test 'a lookup links back to its group and is not removed alone' do
@@ -91,6 +71,7 @@ class OverviewsControllerTest < ActionDispatch::IntegrationTest
     get root_url
     assert_select 'tbody tr', 1
     assert_select 'tbody a[href=?]', overview_path(overview), text: 'All'
+    assert_select 'select[name="query[type]"] option[selected]', text: 'All records'
     assert_select 'select[name="query[server]"] option[selected]', text: 'Google'
 
     assert_difference('Query.count', -Overview::TYPES.size) do
@@ -99,19 +80,6 @@ class OverviewsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_url
     follow_redirect!
     assert_select 'tbody', false
-  end
-
-  test 'the form remembers the last single type and the last server' do
-    session_id = start_session
-    Query.create!(
-      domain: 'd53.co', type: 'MX', server: 'Quad9', session_id: session_id,
-      created_at: 1.minute.ago
-    )
-    Overview.create!(domain: 'd53.co', server: 'Google', session_id: session_id)
-
-    get root_url
-    assert_select 'select[name="query[type]"] option[selected]', text: 'MX'
-    assert_select 'select[name="query[server]"] option[selected]', text: 'Google'
   end
 
   test 'destroy 404s for another session' do

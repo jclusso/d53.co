@@ -1,10 +1,17 @@
-<%# One lookup of several, linked to its own page. %>
+<%# One lookup of several, leading to what it found further down the page. %>
+<% content = capture do %>
+  <span class="font-semibold"><%= name %></span>
+  <span class="<%= class_names(
+    'text-xs sm:text-sm',
+    answer.failed? ? 'text-amber-400' : 'text-neutral-400'
+  ) %>"><%= answer.failed? ? answer.status : note %></span>
+<% end %>
+<% tile = 'h-full flex flex-col px-3 py-2 rounded-lg border' %>
 <li>
-  <%= link_to query, class: 'h-full flex flex-col px-3 py-2 rounded-lg border border-neutral-700 hover:border-lime-500 transition outline-lime-500 focus-visible:outline-2' do %>
-    <span class="font-semibold"><%= name %></span>
-    <span class="<%= class_names(
-      'text-xs sm:text-sm',
-      answer.failed? ? 'text-amber-400' : 'text-neutral-400'
-    ) %>"><%= answer.failed? ? answer.status : note %></span>
+  <% if anchor %>
+    <%= link_to content, "##{anchor}", data: { turbo: false },
+      class: [tile, 'border-neutral-700 hover:border-lime-500 transition outline-lime-500 focus-visible:outline-2'] %>
+  <% else %>
+    <div class="<%= tile %> border-neutral-900 text-neutral-400"><%= content %></div>
   <% end %>
 </li>
