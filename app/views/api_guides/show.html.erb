@@ -31,7 +31,7 @@
     <p>Each record is one line, with a tab between its name, TTL in seconds, type and value.</p>
     <%= render 'example', code: 'curl -s https://d53.co/a/google.com | cut -sf4' %>
     <p>
-      Lines starting with a semicolon explain a problem, such as a name that doesn't exist.
+      Lines starting with a semicolon explain something, such as a name that doesn't exist.
       They have no tabs, so <code class="<%= code %>">cut -s</code> skips them.
       Control characters inside a value are written as <code class="<%= code %>">\DDD</code>.
       Use JSON when you need the exact value.
@@ -88,6 +88,35 @@
       const response = await fetch("https://d53.co/mx/google.com?format=json")
       const { answer } = await response.json()
     JS
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-xl text-lime-500 font-semibold">Several lookups at once</h2>
+    <p>
+      Use <code class="<%= code %>">all</code> as the type to look up <%= Overview::TYPES.to_sentence %>
+      together. An IP address gets its PTR record instead. It counts as
+      <%= Overview::TYPES.size %> lookups towards the limit.
+    </p>
+    <%= render 'example', code: 'curl https://d53.co/all/google.com' %>
+    <%= render 'example', code: "curl 'https://d53.co/google/all/google.com?format=json'" %>
+    <p>
+      In text, CNAME records followed along the way are listed once, and types
+      without records are named in one line. In JSON, each item in
+      <code class="<%= code %>">answers</code> has the same shape as a single
+      lookup. The duration outside them is for all of them together.
+    </p>
+    <%= render 'example', copy: false, code: <<~JSON.chomp %>
+      {
+        "domain": "google.com",
+        "type": "All",
+        "server": "Cloudflare",
+        "duration": 31,
+        "answers": [
+          { "domain": "google.com", "type": "A", ... },
+          { "domain": "google.com", "type": "AAAA", ... }
+        ]
+      }
+    JSON
   </section>
 
   <section class="space-y-3">
