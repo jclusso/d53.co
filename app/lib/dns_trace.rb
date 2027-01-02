@@ -81,7 +81,7 @@ class DNSTrace < DNSLookup
   # Each referral has to lead further down, so this always ends.
   def descend(name)
     zone = closest_zone(name)
-    while (reply = ask(zone, name)).referral
+    while (reply = ask(zone, name)).result == :referral
       @zones << (zone = reply.referral)
     end
     reply

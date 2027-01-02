@@ -35,6 +35,20 @@ class DNSTraceTest < ActiveSupport::TestCase
     assert_equal 'DS', json.dig(:answer, 0, :type)
   end
 
+  test 'keeps an answer that also names the nameservers below' do
+    reply = ->(*) {
+      dns_reply(
+        answer: ['www.example.com. 60 IN A 192.0.2.1'],
+        authority: ['www.example.com. 60 IN NS ns.www.example.com.'],
+        additional: ['ns.www.example.com. 60 IN A 9.0.0.9']
+      )
+    }
+    with_dns_servers(two_servers(reply, reply)) do |dns|
+      assert_equal '192.0.2.1', trace[:json].dig(:answer, 0, :address)
+      refute_includes dns.addresses, '9.0.0.9'
+    end
+  end
+
   test 'never sends a query to an address that is not public' do
     addresses = %w[
       127.0.0.1 10.0.0.1 169.254.169.254 100.64.0.1 224.0.0.1 ::1 fdaa::3
