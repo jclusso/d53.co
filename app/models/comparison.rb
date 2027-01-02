@@ -77,6 +77,12 @@ class Comparison < QueryGroup
     first if first && first.size > second.to_a.size
   end
 
+  # Whether an answer differs from the most common one. Without one, no server
+  # stands out.
+  def unusual?(answer)
+    most_common.present? && !answer.failed? && most_common.exclude?(answer)
+  end
+
   # Types with long fields need the whole width of the page.
   def fits_columns?
     variants.many? && answers.flat_map(&:records).none?(&:detailed?)

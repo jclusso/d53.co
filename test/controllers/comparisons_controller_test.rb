@@ -25,6 +25,21 @@ class ComparisonsControllerTest < ActionDispatch::IntegrationTest
     assert_select '#failed h3 a[href=?]', query_path(queries['Quad9']), text: 'Quad9'
   end
 
+  test 'show highlights only servers that differ from the most common answer' do
+    answer_with = ->(addresses) {
+      ->(type, server) {
+        address = addresses.fetch(server, '1.0.0.1')
+        dns_answer('d53.co', type, "d53.co. 300 IN A #{address}")
+      }
+    }
+    show_comparison(answer_with.call('8.8.8.8' => '1.0.0.2'))
+    assert_select 'li a span.bg-neutral-200', count: 1, text: 'Answer 2'
+
+    show_comparison(answer_with.call(Query::SERVERS.values.index_by(&:itself)))
+    assert_select 'li a', text: /Answer 9/
+    assert_select 'li a span.bg-neutral-200', count: 0
+  end
+
   test 'show counts only the servers that answered' do
     show_comparison(
       ->(type, server) {

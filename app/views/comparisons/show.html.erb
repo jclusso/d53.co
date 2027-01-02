@@ -27,7 +27,7 @@
           <%= render 'queries/results/tile', answer: answer, name: answer.server,
             note: (@comparison.variants.many? ? "Answer #{number}" : record_count(answer)),
             anchor: comparison_anchor(@comparison, answer),
-            highlight: number && @comparison.variants[number - 1] != @comparison.most_common %>
+            highlight: @comparison.unusual?(answer) %>
         <% end %>
       </ul>
 
