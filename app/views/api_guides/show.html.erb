@@ -11,7 +11,12 @@
     <p>The address is the record type, then the domain. To choose the server that answers, put it first. Otherwise Cloudflare does.</p>
     <%= render 'example', code: 'curl https://d53.co/google/mx/google.com' %>
     <p><strong class="text-white">Types:</strong> <%= Query::TYPES.join(', ') %></p>
-    <p><strong class="text-white">Servers:</strong> <%= Query::SERVERS.keys.join(', ') %></p>
+    <p><strong class="text-white">Servers:</strong> <%= Query::SERVER_NAMES.join(', ') %></p>
+    <p>
+      Authoritative skips every cache. It starts at the root and asks each zone's own
+      nameservers, down to the domain's. It counts as <%= RunsTraces::COST %> lookups towards the limit.
+    </p>
+    <%= render 'example', code: 'curl https://d53.co/authoritative/a/google.com' %>
   </section>
 
   <section class="space-y-3">
@@ -33,6 +38,7 @@
     <p>
       Lines starting with a semicolon explain a problem, such as a name that doesn't exist.
       They have no tabs, so <code class="<%= code %>">cut -s</code> skips them.
+      An authoritative lookup lists each step it took the same way, after the records.
       Control characters inside a value are written as <code class="<%= code %>">\DDD</code>.
       Use JSON when you need the exact value.
     </p>
@@ -64,9 +70,50 @@
       <% {
         'from' => 'The address of the server that answered.',
         'duration' => 'How long the lookup took, in milliseconds.',
-        'status' => 'NOERROR, NXDOMAIN, SERVFAIL, REFUSED, NOTIMP, FORMERR, TIMEOUT or OTHER ERROR.',
+        'status' => 'NOERROR, NXDOMAIN, SERVFAIL, REFUSED, NOTIMP, FORMERR, TIMEOUT or OTHER ERROR. An authoritative lookup that ended without an answer is INCOMPLETE.',
         'dnssec_failed' => "True when the server refused the domain's signatures, so the answer was fetched with validation turned off.",
         'answer' => "The records, or an empty list. It includes any CNAME records followed along the way, so check each record's type."
+      }.each do |name, description| %>
+        <div class="py-2 sm:grid grid-cols-[10rem_1fr] gap-3">
+          <dt class="text-white"><%= name %></dt>
+          <dd><%= description %></dd>
+        </div>
+      <% end %>
+    </dl>
+    <p>Authoritative lookups have two more fields:</p>
+    <dl class="divide-y divide-neutral-800">
+      <% {
+        'stopped' => 'Why the lookup is INCOMPLETE: no_answer, out_of_time, alias_loop, too_many_aliases or too_many_steps. Otherwise null.',
+        'trace' => 'The steps from the root to the answer, in order.'
+      }.each do |name, description| %>
+        <div class="py-2 sm:grid grid-cols-[10rem_1fr] gap-3">
+          <dt class="text-white"><%= name %></dt>
+          <dd><%= description %></dd>
+        </div>
+      <% end %>
+    </dl>
+    <p>Each step is one zone's nameservers being asked about a name. Server, address, duration, result and target are null when there is nothing to say:</p>
+    <%= render 'example', copy: false, code: <<~JSON.chomp %>
+      {
+        "name": "google.com",
+        "zone": "com",
+        "nameservers": ["a.gtld-servers.net", "b.gtld-servers.net"],
+        "server": "b.gtld-servers.net",
+        "address": "192.33.14.30",
+        "duration": 8,
+        "result": "referral",
+        "target": "google.com",
+        "failures": [
+          { "server": "a.gtld-servers.net", "address": "192.5.6.30", "problem": "timeout" }
+        ],
+        "versions": []
+      }
+    JSON
+    <dl class="divide-y divide-neutral-800">
+      <% {
+        'result' => 'referral, answer, alias, no_records or nxdomain, or null when no nameserver answered.',
+        'failures' => 'Nameservers that gave no usable answer. The problem is timeout, unreachable, refused, servfail, notimp, not_authoritative, not_public, no_address or error.',
+        'versions' => "The SOA serial each of the domain's nameservers holds, as server, serial and problem. Only the first step with an answer has any."
       }.each do |name, description| %>
         <div class="py-2 sm:grid grid-cols-[10rem_1fr] gap-3">
           <dt class="text-white"><%= name %></dt>
@@ -96,7 +143,8 @@
       <% {
         '200' => "The lookup ran. That includes names that don't exist and servers that didn't answer, so check the status.",
         '422' => 'The domain, type or server is invalid.',
-        '429' => "You ran over #{LimitsLookups::LIMIT} lookups in a minute, counting any on the site. Retry-After says how many seconds to wait."
+        '429' => "You ran over #{LimitsLookups::LIMIT} lookups in a minute, counting any on the site. An authoritative lookup counts as #{RunsTraces::COST}. Retry-After says how many seconds to wait.",
+        '503' => 'Another authoritative lookup was running, so yours was not started. Try again after the seconds in Retry-After.'
       }.each do |status, description| %>
         <div class="py-2 grid grid-cols-[3rem_1fr] gap-3">
           <dt class="text-white"><%= status %></dt>
