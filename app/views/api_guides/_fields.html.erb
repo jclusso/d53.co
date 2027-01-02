@@ -1,0 +1,11 @@
+<%# Each name with a description, or a list of them to put on separate lines. %>
+<dl class="divide-y divide-neutral-800">
+  <% fields.each do |name, descriptions| %>
+    <div class="py-2 sm:grid grid-cols-[9rem_1fr] gap-x-3">
+      <dt class="text-white"><%= name %></dt>
+      <% Array(descriptions).each do |description| %>
+        <dd class="col-start-2 wrap-anywhere"><%= description %></dd>
+      <% end %>
+    </div>
+  <% end %>
+</dl>

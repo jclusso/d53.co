@@ -213,6 +213,7 @@ class ApiTest < ActionDispatch::IntegrationTest
 
     get '/api'
     assert_response :success
+    assert_select 'footer a[aria-current=page]', text: 'API', count: 1
     example = css_select('pre').map(&:text).find { |text| text.start_with?("{\n") }
     get '/mx/mx.testing.d53.co?format=json'
     assert_equal keys(response.parsed_body), keys(JSON.parse(example))
