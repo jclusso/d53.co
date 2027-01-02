@@ -1,4 +1,7 @@
 class DNSLookup
+  # The start of a UTF-8 character whose remaining bytes are missing.
+  SPLIT_CHARACTER = /(?:[\xC2-\xDF]|[\xE0-\xEF][\x80-\xBF]?|[\xF0-\xF4][\x80-\xBF]{0,2})\z/n
+
   attr_reader :duration, :dnssec_failed
 
   def initialize(server)
@@ -140,7 +143,7 @@ class DNSLookup
           data: answer.databin.unpack1('H*')
         )
       when Dnsruby::RR::IN::TXT
-        hash[:strings] = answer.strings.map { |string| to_text(string) }
+        hash[:strings] = to_texts(answer.strings)
       when Dnsruby::RR::IN::URI
         hash.merge!(
           priority: answer.priority,
@@ -166,6 +169,19 @@ class DNSLookup
   # DNS strings are bytes in any encoding, but JSON only holds UTF-8
   def to_text(value)
     value.to_s.dup.force_encoding(Encoding::UTF_8).scrub
+  end
+
+  # TXT values are cut every 255 bytes, which can split a character in two. Its
+  # first bytes move to the next string so the character stays whole.
+  def to_texts(strings)
+    *firsts, last = strings
+    rest = ''.b
+    texts = firsts.map do |string|
+      bytes = rest + string.b
+      rest = bytes.slice!(SPLIT_CHARACTER) || ''.b
+      to_text(bytes)
+    end
+    [*texts, to_text(rest + last.to_s.b)]
   end
 
   def encode_as_b64(string)

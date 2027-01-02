@@ -348,6 +348,16 @@ class DNSLookupTest < ActiveSupport::TestCase
     end
   end
 
+  def test_txt_character_split_between_strings
+    data = ["caf\xC3".b, "\xA9 \xE2\x82".b, "\xAC \xC3".b].map do |string|
+      [string.bytesize].pack('C') + string
+    end.join
+    results = with_dns_response(-> { wire_response('TXT', data) }) do
+      dns_lookup.run('d53.co', 'TXT')
+    end
+    assert_equal ['caf', 'é ', "€ \uFFFD"], results.dig(:json, :answer, 0, :strings)
+  end
+
   def test_binary_cert
     data = [1, 1, 8].pack('nnC') + "\x30\x82\xFF".b
     results = with_dns_response(-> { wire_response('CERT', data) }) do
