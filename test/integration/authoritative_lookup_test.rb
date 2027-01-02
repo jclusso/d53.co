@@ -10,7 +10,7 @@ class AuthoritativeLookupTest < ActionDispatch::IntegrationTest
     assert_equal %w[Root co d53.co], css_select('h3').map { |h3| h3.text.strip }.first(3)
     assert_select 'li p', text: /pointed to the nameservers for d53\.co\./
     assert_select 'li p', text: /gave the answer\./
-    assert_select 'li p', text: /All 2 nameservers hold the same version/
+    assert_select 'li p', text: /All its nameservers hold the same version/
     assert_select 'td', text: /0\.0\.0\.0/
     assert_select 'input[value$="/authoritative/a/a.testing.d53.co"]'
 

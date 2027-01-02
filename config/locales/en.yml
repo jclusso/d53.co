@@ -96,7 +96,7 @@ en:
         no_address: "has no address"
         error: "sent a reply that couldn't be used"
       versions:
-        same: "All %{count} nameservers hold the same version of this zone (serial %{serial})."
+        same: "All its nameservers hold the same version of this zone (serial %{serial})."
         same_checked: "The %{count} nameservers checked hold the same version of this zone (serial %{serial})."
         different: "The nameservers hold different versions of this zone"
         different_reason: "They can give different answers. That's normal for a few minutes after a change, or when a domain uses more than one DNS provider."
