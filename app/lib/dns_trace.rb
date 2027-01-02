@@ -21,6 +21,8 @@ class DNSTrace < DNSLookup
   MAX_UNRESOLVED = 3
   # Nameservers to compare zone versions between.
   MAX_COMPARED = 8
+  # Addresses to try for each of those.
+  MAX_COMPARE_ATTEMPTS = 2
 
   def initialize
     super(nil)
@@ -68,11 +70,11 @@ class DNSTrace < DNSLookup
       names << name.to_a
       reply = descend(name)
       @replies << reply
+      raise Stopped, :too_many_aliases if alias_count > MAX_ALIASES
       return reply.nxdomain? ? 'NXDOMAIN' : 'NOERROR' unless reply.alias?
 
       name = reply.target
       raise Stopped, :alias_loop if names.include?(name.to_a)
-      raise Stopped, :too_many_aliases if alias_count > MAX_ALIASES
     end
   end
 
@@ -187,21 +189,28 @@ class DNSTrace < DNSLookup
 
   # Nothing is said about a nameserver that there was no way or time to ask.
   def version_from(nameserver, zone)
-    address = in_turn([nameserver]).first&.last
-    address ||= %w[A AAAA].lazy.
-      flat_map { |type| @client.resolve(nameserver.name, type) }.first
-    raise Client::Failure, :no_address unless address
+    problems = []
+    each_address([nameserver]) do |_, address|
+      return { server: nameserver.to_s, serial: serial_from(address, zone) }
+    rescue Client::Failure => e
+      problems << e.reason
+      break if problems.size >= MAX_COMPARE_ATTEMPTS
+    end
 
-    response = @client.ask(address, zone.name, 'SOA')
-    reply = Reply.new(response, address:, zone:, name: zone.name, type: 'SOA')
-    raise Client::Failure, :not_authoritative unless reply.result == :answer
-
-    { server: nameserver.to_s, serial: reply.records.first.serial }
-  rescue Client::Failure => e
-    return if e.reason == :unreachable
-
-    { server: nameserver.to_s, problem: e.reason }
+    problem = (problems - [:unreachable]).first
+    { server: nameserver.to_s, problem: problem } if problem
   rescue Stopped
     nil
+  end
+
+  def serial_from(address, zone)
+    response = @client.ask(address, zone.name, 'SOA')
+    reply = Reply.new(response, address:, zone:, name: zone.name, type: 'SOA')
+    # A zone can't be an alias, so anything but its own SOA is a broken server.
+    unless reply.result == :answer && reply.aliases.empty?
+      raise Client::Failure, :not_authoritative
+    end
+
+    reply.records.first.serial
   end
 end

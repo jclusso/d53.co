@@ -49,7 +49,7 @@ class DNSTrace::Zone
   end
 
   def self.addresses(records, type)
-    records.select { |record| record.type == type }.
+    records.select { |record| record.type == type && record.klass == 'IN' }.
       map { |record| record.address.to_s.downcase }
   end
 

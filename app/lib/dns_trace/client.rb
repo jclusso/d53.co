@@ -35,10 +35,14 @@ class DNSTrace::Client
     raise Failure, :not_public unless PublicAddress.allowed?(address)
 
     time = reserve_query
-    resolver(address, [time, TIMEOUT].min, recurse).
-      send_message(message(name, type, recurse))
-  rescue Dnsruby::NXDomain => e
-    e.response
+    checked(
+      begin
+        resolver(address, [time, TIMEOUT].min, recurse).
+          send_message(message(name, type, recurse))
+      rescue Dnsruby::NXDomain => e
+        e.response
+      end
+    )
   rescue Dnsruby::ResolvTimeout
     raise DNSTrace::Stopped, :out_of_time if time < TIMEOUT
 
@@ -74,6 +78,15 @@ class DNSTrace::Client
       @queries += 1
     end
     time
+  end
+
+  # Records outside the internet class have no fields to read, and no real
+  # nameserver mixes them in.
+  def checked(response)
+    records = response.answer.to_a + response.authority.to_a
+    raise Failure, :error if records.any? { |record| record.klass != 'IN' }
+
+    response
   end
 
   def resolver(address, timeout, recurse)

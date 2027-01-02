@@ -108,6 +108,19 @@ class DNSTraceTest < ActiveSupport::TestCase
     end
   end
 
+  test 'ignores records outside the internet class' do
+    wire = Dnsruby::Message.new('www.example.com', 'A').tap { |message|
+      message.add_answer(Dnsruby::RR.create('www.example.com. 60 CH A \\# 4 01020304'))
+      message.header.aa = true
+    }.encode
+    broken = ->(*) { Dnsruby::Message.decode(wire) }
+    with_dns_servers(two_servers(broken, method(:answer))) do
+      json = trace[:json]
+      assert_equal 'NOERROR', json[:status]
+      assert_equal [:error], json[:trace].last[:failures].pluck(:problem)
+    end
+  end
+
   test 'skips nameservers that do not know the zone' do
     {
       'an upward referral' => dns_referral('com', 'a.gtld-servers.net' => '9.0.0.9'),
@@ -242,6 +255,15 @@ class DNSTraceTest < ActiveSupport::TestCase
     end
   end
 
+  test 'stops when one reply has too many aliases' do
+    names = ['www', *'a'..'k'].map { |label| "#{label}.example.com." }
+    links = names.each_cons(2).map { |from, to| "#{from} 60 IN CNAME #{to}" }
+    reply = ->(*) { dns_reply(answer: [*links, "#{names.last} 60 IN A 192.0.2.1"]) }
+    with_dns_servers(two_servers(reply, reply)) do
+      assert_equal :too_many_aliases, trace[:json][:stopped]
+    end
+  end
+
   test 'stops after too many delegations' do
     name = "#{'a.' * 60}example.com"
     depth = 1
@@ -272,6 +294,32 @@ class DNSTraceTest < ActiveSupport::TestCase
     servers = two_servers(->(name, type) { answer(name, type, serial: 1) }, ->(name, type) { answer(name, type, serial: 2) })
     with_dns_servers(servers) do
       assert_equal [1, 2], trace[:json][:trace].last[:versions].pluck(:serial)
+    end
+  end
+
+  test 'an SOA behind an alias is not a version of the zone' do
+    broken = ->(name, type) {
+      next answer(name, type) unless type == 'SOA'
+
+      dns_reply(answer: [
+                  'example.com. 60 IN CNAME other.example.com.', 'other.example.com. 60 IN SOA ns. host. 9 1 1 1 1'
+                ])
+    }
+    with_dns_servers(two_servers(broken, method(:answer))) do
+      json = trace[:json]
+      assert_equal 'NOERROR', json[:status]
+      assert_equal [:not_authoritative, nil], json[:trace].last[:versions].pluck(:problem)
+    end
+  end
+
+  test 'compares versions over IPv6 when IPv4 gives no answer' do
+    nameservers = { 'ns1.example.com' => [A_SERVER, '2606:4700::1'], 'ns2.example.com' => B_SERVER }
+    servers = {
+      ROOT => ->(*) { dns_referral('example.com', nameservers) },
+      '2606:4700::1' => method(:answer), B_SERVER => method(:answer)
+    }
+    with_dns_servers(servers) do
+      assert_equal [7, 7], trace[:json][:trace].last[:versions].pluck(:serial)
     end
   end
 
