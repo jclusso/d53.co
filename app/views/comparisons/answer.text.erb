@@ -1,0 +1,11 @@
+; <%= comparison_summary(answer) %>.
+<% if answer.answers.any?(&:unsupported_records?) %>
+; <%= t('queries.not_compared') %>
+<% end %>
+<% answer.variants.each do |answers| %>
+; <%= answers.map(&:server).to_sentence %>:
+<%= render template: 'application/answer', formats: :text, locals: { answer: answers.first, servers: answers.map(&:server).to_sentence } -%>
+<% end %>
+<% if answer.failures.any? %>
+; No answer from <%= answer.failures.map { |failure| "#{failure.server} (#{failure.status})" }.to_sentence %>.
+<% end %>

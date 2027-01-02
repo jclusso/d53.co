@@ -42,6 +42,31 @@ module QueriesHelper
     end
   end
 
+  # Where to go on a page of every type to see what came back for one of them.
+  def overview_anchor(answer)
+    if answer.failed?
+      "failed-#{answer.state}"
+    elsif (answer.records - answer.aliases).any?
+      answer.type.downcase
+    end
+  end
+
+  def comparison_anchor(comparison, answer)
+    return 'failed' if answer.failed?
+
+    "answer-#{comparison.variant_number(answer)}"
+  end
+
+  # Names of lookups, each linked to its own page.
+  def lookup_links(answers, name)
+    to_sentence(
+      answers.map do |answer|
+        link_to answer.public_send(name), answer.query,
+                class: 'underline hover:no-underline outline-lime-500 outline-offset-2 focus-visible:outline-2'
+      end
+    )
+  end
+
   def answer_state_text(answer, key)
     t(
       "queries.states.#{answer.state}.#{key}",

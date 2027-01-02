@@ -10,14 +10,11 @@ class QueriesController < ApplicationController
     @recent = SessionHistory.recent(
       session.id.to_s, limit: params[:limit].to_i.clamp(25, 500)
     )
-    # A group covering every type or server has none to go back to.
-    @query = Query.new(
-      type: @recent.map(&:type).find { |type| Query::TYPES.include?(type) },
-      server: @recent.map(&:server).find { |server| server != 'All' }.to_s
-    )
+    @search = Search.after(@recent)
   end
 
   def show
+    @search = Search.new(@query.slice(:domain, :type, :server))
     @answer = @query.answer
     @view = [params[:view], session[:query_view]].find do |view|
       VIEWS.include?(view)
@@ -26,14 +23,10 @@ class QueriesController < ApplicationController
   end
 
   def create
-    @query = Query.new(query_params)
-    @query.session_id = ensure_session_id
+    search.session_id = ensure_session_id
 
-    if @query.valid?
-      @query.do_dns_lookup!
-      @query.save
-
-      redirect_to @query
+    if (result = search.run)
+      redirect_to result
     else
       render :index, status: :unprocessable_entity
     end
@@ -55,7 +48,11 @@ class QueriesController < ApplicationController
     @query = Query.ungrouped.for_session(session.id.to_s).find(params[:id])
   end
 
-  def query_params
-    params.require(:query).permit(:domain, :type, :server)
+  def search
+    @search ||= Search.new(params.require(:query).permit(:domain, :type, :server))
+  end
+
+  def lookup_cost
+    search.cost
   end
 end

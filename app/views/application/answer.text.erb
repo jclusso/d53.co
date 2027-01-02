@@ -1,0 +1,11 @@
+<% if answer.dnssec_failed? %>
+; <%= t('queries.dnssec_failed_text', server: local_assigns.fetch(:servers, answer.server)) %>
+<% end %>
+<% if answer.state == :unsupported_records %>
+; <%= answer.status %>: <%= t('queries.unsupported_records_text') %>
+<% elsif answer.state %>
+; <%= answer.status %>: <%= answer_state_text(answer, :body) %>
+<% end %>
+<% answer.text_lines.each do |line| %>
+<%= line %>
+<% end %>

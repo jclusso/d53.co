@@ -30,16 +30,29 @@ class Overview < QueryGroup
     end
   end
 
-  def type = 'All'
+  def type = Search::ALL
   def title = "All records for #{domain}"
 
   def redirect_params
-    { domain_name: domain, server: server.downcase }
+    { domain_name: domain, type: type.downcase, server: server.downcase }
   end
 
   def answers
     @answers ||= queries.sort_by { |query| TYPES.index(query.type) || 0 }.
       map(&:answer)
+  end
+
+  # The public API's JSON. People build on this shape, so only add to it.
+  def as_json(*)
+    {
+      domain: domain, type: type, server: server, duration: duration,
+      answers: answers
+    }.as_json
+  end
+
+  def text_lines
+    records = answers_with_records.flat_map { |answer| answer.groups.values.flatten }
+    [*aliased_answer&.aliases, *records].map(&:to_line)
   end
 
   # Every type follows the same alias, so one answer can speak for all of them.
@@ -56,6 +69,12 @@ class Overview < QueryGroup
 
   def failures
     answers.select(&:failed?).group_by(&:state)
+  end
+
+  def empty_answers
+    answers.select do |answer|
+      !answer.failed? && answer.groups.empty? && answer.state != :unsupported_records
+    end
   end
 
   def dnssec_failure

@@ -32,7 +32,7 @@ class Comparison < QueryGroup
     end
   end
 
-  def server = 'All'
+  def server = Search::ALL
   def title = "#{type} records for #{domain} from every server"
 
   def redirect_params
@@ -55,6 +55,20 @@ class Comparison < QueryGroup
   def variants
     @variants ||= answers.reject(&:failed?).group_by(&:signature).values.
       sort_by.with_index { |answers, index| [-answers.size, index] }
+  end
+
+  def variant_number(answer)
+    variants.index { |answers| answers.include?(answer) }&.next
+  end
+
+  # The public API's JSON. People build on this shape, so only add to it.
+  # `same_answers` leaves out the servers that didn't answer.
+  def as_json(*)
+    {
+      domain: domain, type: type, server: server, duration: duration,
+      same_answers: variants.map { |answers| answers.map(&:server) },
+      answers: answers
+    }.as_json
   end
 
   # The answer more servers gave than any other, if there is one.

@@ -43,6 +43,9 @@
         <span class="text-sm text-neutral-400 p-3 font-semibold">A simple DNS lookup tool</span>
       </div>
       <%= yield %>
+      <footer class="mt-10 text-center text-sm text-neutral-400">
+        <%= link_to 'API', api_guide_path, class: 'underline hover:no-underline hover:text-white transition' %>
+      </footer>
     </main>
   </body>
 </html>

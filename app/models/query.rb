@@ -51,7 +51,9 @@ class Query < ApplicationRecord
   # Set when the lookup was made as part of a page of several.
   belongs_to :query_group, optional: true
 
-  validates_presence_of :domain, :server, :type
+  validates_presence_of :domain
+  validates_presence_of :server, message: "must be one of #{SERVERS.keys.to_sentence(last_word_connector: ' or ')}"
+  validates_presence_of :type, message: "must be one of #{TYPES.to_sentence(last_word_connector: ' or ')}"
   validate :domain_is_a_dns_name, if: -> { domain.present? }
 
   scope :ungrouped, -> { where(query_group_id: nil) }

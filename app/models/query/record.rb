@@ -1,5 +1,7 @@
 # A single record from an answer, described as the labelled fields to display.
 class Query::Record
+  include TextLine
+
   Field = Data.define(:label, :values, :format, :lookup, :note) do
     def initialize(label:, values:, format: :text, lookup: nil, note: nil)
       super(label:, values: Array(values), format:, lookup:, note:)

@@ -56,6 +56,9 @@ class QueryGroup < ApplicationRecord
     save!
   end
 
+  # A group is its own answer to an API request.
+  def answer = self
+
   private
 
   def finish(query, thread, deadline)

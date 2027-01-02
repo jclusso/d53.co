@@ -1,9 +1,9 @@
 <div class="space-y-8">
   <%= render 'form' %>
-  <% if (group = @query.query_group) %>
-    <p><%= link_to group, class: 'text-lime-400 underline hover:no-underline outline-lime-500 outline-offset-2 focus-visible:outline-2' do %><span aria-hidden="true">&larr;</span> <%= group.title %><% end %></p>
-  <% end %>
-  <%= render 'queries/summary', lookup: @query %>
+  <div class="space-y-3">
+    <%= render 'queries/summary', lookup: @query %>
+    <%= render 'queries/related', query: @query %>
+  </div>
 
   <%= render 'queries/results/dnssec_warning', answer: @answer if @answer.dnssec_failed? %>
   <%= render 'queries/results', query: @query, answer: @answer, view: @view %>
