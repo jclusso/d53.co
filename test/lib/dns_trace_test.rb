@@ -255,12 +255,35 @@ class DNSTraceTest < ActiveSupport::TestCase
     end
   end
 
-  test 'stops when one reply has too many aliases' do
-    names = ['www', *'a'..'k'].map { |label| "#{label}.example.com." }
-    links = names.each_cons(2).map { |from, to| "#{from} 60 IN CNAME #{to}" }
-    reply = ->(*) { dns_reply(answer: [*links, "#{names.last} 60 IN A 192.0.2.1"]) }
-    with_dns_servers(two_servers(reply, reply)) do
-      assert_equal :too_many_aliases, trace[:json][:stopped]
+  test 'asks the right nameservers about an alias target in a zone below' do
+    parent = ->(name, _) {
+      next dns_referral('cdn.example.com', 'ns.cdn.example.com' => B_SERVER) if name.end_with?('cdn.example.com')
+
+      # The address comes from a cache and is out of date.
+      dns_reply(answer: [
+                  'www.example.com. 60 IN CNAME a.cdn.example.com.', 'a.cdn.example.com. 60 IN A 192.0.2.66'
+                ])
+    }
+    servers = {
+      ROOT => ->(*) { dns_referral('example.com', 'ns.example.com' => A_SERVER) },
+      A_SERVER => parent, B_SERVER => method(:answer)
+    }
+    with_dns_servers(servers) do
+      json = trace[:json]
+      assert_equal ['192.0.2.1'], json[:answer].pluck(:address).compact
+      assert_equal %w[. example.com example.com cdn.example.com], json[:trace].pluck(:zone)
+    end
+  end
+
+  test 'tries every server before a second address of one' do
+    nameservers = {
+      'ns1.example.com' => %w[9.0.1.1 9.0.1.2 2606:4700::1 2606:4700::2],
+      'ns2.example.com' => [B_SERVER, '2606:4700::3']
+    }
+    with_dns_servers(ROOT => ->(*) { dns_referral('example.com', nameservers) }, B_SERVER => method(:answer)) do
+      json = trace[:json]
+      assert_equal B_SERVER, json[:from]
+      assert_equal %w[9.0.1.1 2606:4700::3], json[:trace].last[:failures].pluck(:address)
     end
   end
 
@@ -309,6 +332,17 @@ class DNSTraceTest < ActiveSupport::TestCase
       json = trace[:json]
       assert_equal 'NOERROR', json[:status]
       assert_equal [:not_authoritative, nil], json[:trace].last[:versions].pluck(:problem)
+    end
+  end
+
+  test 'reads the version of a zone with an alias at its top' do
+    both = ->(name, type) {
+      next answer(name, type) unless type == 'SOA'
+
+      dns_reply(answer: ['example.com. 60 IN CNAME example.net.', format(SOA, 9)])
+    }
+    with_dns_servers(two_servers(both, method(:answer))) do
+      assert_equal [9, 7], trace[:json][:trace].last[:versions].pluck(:serial)
     end
   end
 

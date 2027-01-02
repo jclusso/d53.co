@@ -96,7 +96,7 @@ class DNSTrace < DNSLookup
   end
 
   def alias_count
-    @replies.sum { |reply| reply.aliases.size }
+    @replies.count(&:alias?)
   end
 
   def ask(zone, name)
@@ -161,11 +161,19 @@ class DNSTrace < DNSLookup
   def in_turn(nameservers)
     ipv4, ipv6 = nameservers.flat_map { |nameserver|
       nameserver.addresses.map { |address| [nameserver, address] }
-    }.partition { |_, address| address.exclude?(':') }
+    }.partition { |_, address| address.exclude?(':') }.
+      map { |addresses| one_per_server(addresses) }
     ipv6.rotate!
 
     Array.new([ipv4.size, ipv6.size].max) { |i| [ipv4[i], ipv6[i]] }.
       flatten(1).compact
+  end
+
+  # Every server's first address, then every server's second.
+  def one_per_server(addresses)
+    servers = addresses.group_by(&:first).values
+    Array.new(servers.map(&:size).max.to_i) { |i| servers.filter_map { |list| list[i] } }.
+      flatten(1)
   end
 
   def answer
@@ -206,10 +214,7 @@ class DNSTrace < DNSLookup
   def serial_from(address, zone)
     response = @client.ask(address, zone.name, 'SOA')
     reply = Reply.new(response, address:, zone:, name: zone.name, type: 'SOA')
-    # A zone can't be an alias, so anything but its own SOA is a broken server.
-    unless reply.result == :answer && reply.aliases.empty?
-      raise Client::Failure, :not_authoritative
-    end
+    raise Client::Failure, :not_authoritative unless reply.result == :answer
 
     reply.records.first.serial
   end

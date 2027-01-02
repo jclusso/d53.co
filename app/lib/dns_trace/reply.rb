@@ -1,6 +1,6 @@
 # One nameserver's reply to a trace, read as where the trace goes next. Only
-# records inside the zone it was asked about count, since a nameserver has no
-# say over any other.
+# records for the name that was asked about count. A reply can also hold records
+# for where an alias leads, but the nameserver may have no say over those.
 class DNSTrace::Reply
   attr_reader :response, :address, :zone, :name, :type
 
@@ -16,7 +16,7 @@ class DNSTrace::Reply
   def result
     @result ||=
       if authoritative? && matches.any? then :answer
-      elsif authoritative? && aliases.any? && !missing_target? then :alias
+      elsif authoritative? && alias_record then :alias
       elsif authoritative? && missing? then :nxdomain
       elsif referral then :referral
       elsif authoritative? && response.rcode == 'NOERROR' then :no_records
@@ -25,30 +25,8 @@ class DNSTrace::Reply
 
   def alias? = result == :alias
   def nxdomain? = result == :nxdomain
-  def records = aliases + matches
-
-  # The CNAME records leading away from the name, unless they are what the
-  # lookup is for.
-  def aliases
-    return [] if %w[CNAME ANY].include?(type)
-
-    @aliases ||= begin
-      links = answer.select { |record| record.type == 'CNAME' }.
-        index_by { |record| record.name.to_a }
-      chain = []
-      owner = name
-      while zone.contains?(owner) && (link = links.delete(owner.to_a))
-        chain << link
-        owner = link.domainname
-      end
-      chain
-    end
-  end
-
-  # Where the aliases lead, or the name itself.
-  def target
-    aliases.last&.domainname || name
-  end
+  def records = alias? ? [alias_record] : matches
+  def target = alias_record&.domainname
 
   # The zone below this one that the name belongs to. Anything else, such as
   # being sent back up, is a nameserver that doesn't know the zone.
@@ -75,12 +53,19 @@ class DNSTrace::Reply
 
   def authoritative? = response.header.aa
   def missing? = response.rcode == 'NXDOMAIN'
-  def missing_target? = missing? && zone.contains?(target)
-  def answer = response.answer
+
+  # An alias is only followed when it isn't what the lookup is for.
+  def alias_record
+    return if %w[CNAME ANY].include?(type)
+
+    @alias_record ||= answer.find { |record| record.type == 'CNAME' }
+  end
 
   def matches
-    @matches ||= zone.contains?(target) ? answer.select { |record|
-      record.name.to_a == target.to_a && (type == 'ANY' || record.type == type)
-    } : []
+    @matches ||= answer.select { |record| type == 'ANY' || record.type == type }
+  end
+
+  def answer
+    @answer ||= response.answer.select { |record| record.name.to_a == name.to_a }
   end
 end
