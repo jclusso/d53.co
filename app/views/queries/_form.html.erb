@@ -1,5 +1,5 @@
 <%= form_with(model: @query, html: { class: 'grid gap-3' }, url: queries_path, method: :post) do |form| %>
-  <%= form.text_field :domain, label: false, placeholder: 'd53.co',
+  <%= form.text_field :domain, class: 'form-field__input w-full', label: false, placeholder: 'd53.co',
     required: true, autocomplete: "off", autocorrect: "off",
     autocapitalize: "off", spellcheck: "false", autofocus: @query&.domain.blank? %>
   <% @query.errors.full_messages_for(:domain).each do |message| %>
