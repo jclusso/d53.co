@@ -32,7 +32,8 @@ class LookupFormatTest < ActiveSupport::TestCase
   test 'command line clients default to text' do
     [
       'curl/8.7.1', 'Wget/1.24.5', 'HTTPie/3.2.4', 'xh/0.24.0',
-      'Mozilla/5.0 (Windows NT 10.0) PowerShell/7.4.6'
+      'Mozilla/5.0 (Windows NT 10.0) PowerShell/7.4.6',
+      'Mozilla/5.0 (Windows NT; Windows NT 10.0; en-US) WindowsPowerShell/5.1.19041.1'
     ].each do |agent|
       assert_equal :text, format_of(accept: '*/*', agent: agent), agent
       assert_equal :text, format_of(accept: nil, agent: agent), agent

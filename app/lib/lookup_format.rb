@@ -6,7 +6,7 @@
 class LookupFormat
   FORMATS = %i[html json text].freeze
   # These accept anything by default but can't show a page.
-  COMMAND_LINE_CLIENTS = %r{\A(?:curl|wget|httpie|xh)/|\bpowershell/}i
+  COMMAND_LINE_CLIENTS = %r{\A(?:curl|wget|httpie|xh)/|powershell/}i
 
   def initialize(request)
     @request = request

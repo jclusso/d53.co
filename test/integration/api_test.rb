@@ -99,6 +99,15 @@ class ApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'a mistyped lookup honors a format at the end of the path' do
+    get '/x/d53.co.json', headers: CURL
+    assert_response :unprocessable_content
+    assert_match(/\AType must be one of/, response.parsed_body['error'])
+
+    get '/x/d53.co.html', headers: CURL
+    assert_response :not_found
+  end
+
   test 'the api shares the limit with the site' do
     (LimitsLookups::LIMIT - 1).times { post queries_path, params: { query: { domain: '' } } }
     get '/a/a.testing.d53.co', headers: CURL
