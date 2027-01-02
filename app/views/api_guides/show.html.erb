@@ -14,7 +14,8 @@
     <p><strong class="text-white">Servers:</strong> <%= Query::SERVER_NAMES.join(', ') %></p>
     <p>
       Authoritative skips every cache. It starts at the root and asks each zone's own
-      nameservers, down to the domain's. It counts as <%= RunsTraces::COST %> lookups towards the limit.
+      nameservers, down to the domain's. It counts as <%= Search::TRACE_COST %> lookups towards the limit,
+      and looks up one type at a time.
     </p>
     <%= render 'example', code: 'curl https://d53.co/authoritative/a/google.com' %>
   </section>
@@ -36,7 +37,7 @@
     <p>Each record is one line, with a tab between its name, TTL in seconds, type and value.</p>
     <%= render 'example', code: 'curl -s https://d53.co/a/google.com | cut -sf4' %>
     <p>
-      Lines starting with a semicolon explain a problem, such as a name that doesn't exist.
+      Lines starting with a semicolon explain something, such as a name that doesn't exist.
       They have no tabs, so <code class="<%= code %>">cut -s</code> skips them.
       An authoritative lookup lists each step it took the same way, after the records.
       Control characters inside a value are written as <code class="<%= code %>">\DDD</code>.
@@ -138,12 +139,55 @@
   </section>
 
   <section class="space-y-3">
+    <h2 class="text-xl text-lime-500 font-semibold">Several lookups at once</h2>
+    <p>
+      Use <code class="<%= code %>">all</code> as the type to look up <%= Overview::TYPES.to_sentence %>
+      together. An IP address gets its PTR record instead. It counts as
+      <%= Overview::TYPES.size %> lookups towards the limit.
+    </p>
+    <%= render 'example', code: 'curl https://d53.co/all/google.com' %>
+    <%= render 'example', code: "curl 'https://d53.co/google/all/google.com?format=json'" %>
+    <p>
+      In text, CNAME records followed along the way are listed once, and types
+      without records are named in one line. In JSON, each item in
+      <code class="<%= code %>">answers</code> has the same shape as a single
+      lookup. The duration outside them is for all of them together.
+    </p>
+    <%= render 'example', copy: false, code: <<~JSON.chomp %>
+      {
+        "domain": "google.com",
+        "type": "All",
+        "server": "Cloudflare",
+        "duration": 31,
+        "answers": [
+          { "domain": "google.com", "type": "A", ... },
+          { "domain": "google.com", "type": "AAAA", ... }
+        ]
+      }
+    JSON
+    <p>
+      Put <code class="<%= code %>">compare</code> before a type to ask all
+      <%= Comparison::SERVERS.size %> servers the same thing. It counts as
+      <%= Comparison::SERVERS.size %> lookups. All records can't be compared.
+    </p>
+    <%= render 'example', code: 'curl https://d53.co/compare/a/google.com' %>
+    <p>
+      In text, the records come under the servers that gave them, without a TTL
+      because each server counts down its own. JSON adds
+      <code class="<%= code %>">same_answers</code>, which lists the servers that
+      agree together and leaves out any that didn't answer. Different answers can
+      be normal, since many sites vary them by place.
+    </p>
+    <%= render 'example', copy: false, code: '"same_answers": [["Cloudflare", "Google"], ["Quad9"]]' %>
+  </section>
+
+  <section class="space-y-3">
     <h2 class="text-xl text-lime-500 font-semibold">Errors and limits</h2>
     <dl class="divide-y divide-neutral-800">
       <% {
         '200' => "The lookup ran. That includes names that don't exist and servers that didn't answer, so check the status.",
         '422' => 'The domain, type or server is invalid.',
-        '429' => "You ran over #{LimitsLookups::LIMIT} lookups in a minute, counting any on the site. An authoritative lookup counts as #{RunsTraces::COST}. Retry-After says how many seconds to wait.",
+        '429' => "You ran over #{LimitsLookups::LIMIT} lookups in a minute, counting any on the site. An authoritative lookup counts as #{Search::TRACE_COST}. Retry-After says how many seconds to wait.",
         '503' => 'Another authoritative lookup was running, so yours was not started. Try again after the seconds in Retry-After.'
       }.each do |status, description| %>
         <div class="py-2 grid grid-cols-[3rem_1fr] gap-3">

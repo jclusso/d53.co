@@ -1,0 +1,10 @@
+<div class="grid grid-cols-1 gap-3 bg-black p-4 rounded-lg sm:text-lg border-2 border-neutral-800">
+  <div class="flex flex-col">
+    <span class="text-lime-500 font-semibold">This Lookup</span>
+    <%= text_field_tag :query, polymorphic_url(lookup), class: "form-field__input mt-2", readonly: true, onclick: "this.select();" %>
+  </div>
+  <div class="flex flex-col">
+    <span class="text-lime-500 font-semibold">Realtime Lookup</span>
+    <%= text_field_tag :realtime_query, realtime_url, class: "form-field__input mt-2", readonly: true, onclick: "this.select();" %>
+  </div>
+</div>

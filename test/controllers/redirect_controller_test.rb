@@ -40,6 +40,35 @@ class RedirectControllerTest < ActionDispatch::IntegrationTest
     assert_response :service_unavailable
   end
 
+  test 'should look up all records with and without a server' do
+    { '/all/8.8.4.4' => 'Cloudflare', '/GoOgLe/ALL/8.8.4.4' => 'Google' }.each do |path, server|
+      assert_difference('Overview.count') { get path }
+      overview = Overview.find_by!(server: server)
+      assert_redirected_to overview_path(overview)
+      assert overview.session_id.present?
+    end
+  end
+
+  test 'should compare every server' do
+    with_dns_response(->(type, _) { dns_answer(@domain, type) }) do
+      get "/compare/Mx/#{@domain}"
+    end
+
+    comparison = Comparison.last
+    assert_redirected_to comparison_path(comparison)
+    assert_equal 'MX', comparison.type
+    assert comparison.session_id.present?
+  end
+
+  test 'should 404 a comparison of everything or nothing' do
+    assert_no_difference('Query.count') do
+      %w[/compare/all/d53.co /compare/x/d53.co /compare/a/a..b /compare/d53.co].each do |path|
+        get path
+        assert_response :not_found, path
+      end
+    end
+  end
+
   test 'should 404 unless type and domain' do
     get "/#{@domain}"
     assert_response :not_found
@@ -94,6 +123,8 @@ class RedirectControllerTest < ActionDispatch::IntegrationTest
       ["#{'a' * 70}.com", 'a..b', '%00.com'].each do |domain|
         get "/a/#{domain}"
         assert_response :not_found, domain
+        get "/all/#{domain}"
+        assert_response :not_found, domain
       end
     end
   end
@@ -127,6 +158,12 @@ class RedirectControllerTest < ActionDispatch::IntegrationTest
 
       assert_response :service_unavailable
       assert_equal 'no-store', response.headers['Cache-Control']
+
+      assert_no_difference('Query.count') do
+        get "/all/#{@domain}", headers: headers
+        get "/compare/a/#{@domain}", headers: headers
+      end
+      assert_response :service_unavailable
     end
   end
 

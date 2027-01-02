@@ -1,0 +1,14 @@
+<% if answer.dnssec_failure %>
+; <%= t('queries.dnssec_failed_text', server: answer.server) %>
+<% end %>
+<% if answer.answers_with_records.none? && answer.nonexistent_answer %>
+; NXDOMAIN: <%= answer_state_text(answer.nonexistent_answer, :body) %>
+<% elsif answer.empty_answers.any? %>
+; <%= t('queries.overviews.none_text', types: answer.empty_answers.map(&:type).to_sentence(last_word_connector: ' or ', two_words_connector: ' or ')) %>
+<% end %>
+<% answer.failures.each do |_, answers| %>
+; <%= answers.map(&:type).to_sentence %>: <%= answers.first.status %>: <%= answer_state_text(answers.first, :body) %>
+<% end %>
+<% answer.text_lines.each do |line| %>
+<%= line %>
+<% end %>

@@ -1,5 +1,8 @@
 <section class="space-y-2">
-  <h3 class="text-lime-500 font-semibold">Alias chain (CNAME)</h3>
+  <div class="flex justify-between gap-4">
+    <h3 class="text-lime-500 font-semibold">Alias chain (CNAME)</h3>
+    <%= local_assigns[:full_response] %>
+  </div>
   <ol class="space-y-2">
     <li class="wrap-anywhere"><%= answer.aliases.first.owner %></li>
     <% answer.aliases.each do |record| %>
@@ -8,7 +11,7 @@
         <span class="text-neutral-400"><span aria-hidden="true">&rarr;</span><span class="sr-only">points to</span></span>
         <div class="min-w-0 grow sm:flex justify-between gap-4">
           <%= render 'queries/results/field', field: target, server: answer.server %>
-          <%= render 'queries/results/field', field: ttl, server: answer.server %>
+          <%= render 'queries/results/field', field: ttl, server: answer.server if ttl %>
         </div>
       </li>
     <% end %>

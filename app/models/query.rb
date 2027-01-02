@@ -2,23 +2,31 @@
 #
 # Table name: queries
 #
-#  id            :uuid             not null, primary key
-#  dnssec_failed :boolean
-#  domain        :string
-#  duration      :integer
-#  results       :json             not null
-#  server        :string
-#  server_ip     :string
-#  type          :string
-#  created_at    :datetime         not null
-#  updated_at    :datetime         not null
-#  session_id    :string
+#  id             :uuid             not null, primary key
+#  dnssec_failed  :boolean
+#  domain         :string
+#  duration       :integer
+#  results        :json             not null
+#  server         :string
+#  server_ip      :string
+#  type           :string
+#  created_at     :datetime         not null
+#  updated_at     :datetime         not null
+#  query_group_id :uuid
+#  session_id     :string
 #
 # Indexes
 #
+#  index_queries_on_query_group_id             (query_group_id) WHERE (query_group_id IS NOT NULL)
 #  index_queries_on_session_id_and_created_at  (session_id,created_at DESC)
 #
+# Foreign Keys
+#
+#  fk_rails_...  (query_group_id => query_groups.id)
+#
 class Query < ApplicationRecord
+  include SessionHistory
+
   self.inheritance_column = nil
 
   SERVERS = {
@@ -43,14 +51,15 @@ class Query < ApplicationRecord
   MAX_DOMAIN_LENGTH = 253
   MAX_LABEL_LENGTH = 63
 
+  # Set when the lookup was made as part of a page of several.
+  belongs_to :query_group, optional: true
+
   validates_presence_of :domain
   validates_presence_of :server, message: "must be one of #{SERVER_NAMES.to_sentence(last_word_connector: ' or ')}"
   validates_presence_of :type, message: "must be one of #{TYPES.to_sentence(last_word_connector: ' or ')}"
   validate :domain_is_a_dns_name, if: -> { domain.present? }
 
-  scope :for_session, ->(session_id) {
-    session_id.present? ? where(session_id: session_id) : none
-  }
+  scope :ungrouped, -> { where(query_group_id: nil) }
 
   def self.authoritative?(server)
     server.to_s.casecmp?(AUTHORITATIVE)
@@ -90,10 +99,6 @@ class Query < ApplicationRecord
     super(cleaned_value)
   end
 
-  def duration_ms
-    "#{(duration || 0).to_fs(:delimited)} ms"
-  end
-
   def authoritative?
     self.class.authoritative?(server)
   end
@@ -106,12 +111,20 @@ class Query < ApplicationRecord
     self
   end
 
+  # Stores a lookup that was given up on.
+  def fail_dns_lookup(status, duration: nil)
+    self.results = { json: { status: status, from: server_ip } }
+    self.duration = duration
+  end
+
   def answer
     Answer.new(self)
   end
 
-  def owned_by?(session_id)
-    session_id.present? && self.session_id == session_id
+  def ip_address?
+    IPAddr.new(domain).present?
+  rescue IPAddr::Error
+    false
   end
 
   def redirect_params

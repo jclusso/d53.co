@@ -14,14 +14,25 @@ module ActiveSupport
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
 
-    # For answers no live server can be counted on to keep giving.
+    # For answers no live server can be counted on to keep giving. The response
+    # can take the type and server being asked.
     def with_dns_response(response)
-      resolver = Object.new
-      resolver.define_singleton_method(:query) { |*| response.call }
-      Dnsruby::Resolver.define_singleton_method(:new) { |*| resolver }
+      Dnsruby::Resolver.define_singleton_method(:new) do |*, nameserver:, **|
+        Object.new.tap do |resolver|
+          resolver.define_singleton_method(:query) do |_domain, type|
+            response.arity.zero? ? response.call : response.call(type, nameserver)
+          end
+        end
+      end
       yield
     ensure
       Dnsruby::Resolver.singleton_class.remove_method(:new)
+    end
+
+    def dns_answer(domain, type, *records)
+      Dnsruby::Message.new(domain, type).tap do |message|
+        records.each { |text| message.add_answer(Dnsruby::RR.create(text)) }
+      end
     end
 
     # Recorded DNS lookups finish in well under a millisecond, so tests that
@@ -39,6 +50,9 @@ end
 
 module ActionDispatch
   class IntegrationTest
+    # The limit counts lookups from every test in this process.
+    setup { LimitsLookups::STORE.clear }
+
     # Forgery protection is off in tests, so nothing is written to the session
     # until a page stores something. Viewing a query stores the last view.
     def start_session

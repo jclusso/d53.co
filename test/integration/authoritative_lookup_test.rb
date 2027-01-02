@@ -1,9 +1,6 @@
 require 'test_helper'
 
 class AuthoritativeLookupTest < ActionDispatch::IntegrationTest
-  setup { LimitsLookups::STORE.clear }
-  teardown { LimitsLookups::STORE.clear }
-
   test 'searching shows the trace and the records' do
     get root_path
     assert_select 'select[name="query[server]"] option', text: 'Authoritative'
@@ -110,7 +107,46 @@ class AuthoritativeLookupTest < ActionDispatch::IntegrationTest
     use_lookups(91)
     assert_no_difference('Query.count') { search 'a.testing.d53.co', follow: false }
     assert_response :too_many_requests
-    assert_select 'p', text: /authoritative one counts as 10/
+    assert_select 'p', text: /authoritative lookup counts as 10/
+  end
+
+  test 'all records are refused without running a lookup' do
+    message = /\AChoose one record type\. All records can't be looked up on authoritative/
+    use_lookups(97)
+    with_dns_servers({}) do |dns|
+      assert_no_difference(%w[Query.count QueryGroup.count]) do
+        search 'd53.co', server: 'authoritative', type: 'ALL', follow: false
+        assert_response :unprocessable_content
+        assert_select 'form p', text: message
+
+        get '/Authoritative/all/d53.co'
+        assert_response :not_found
+
+        get '/authoritative/ALL/d53.co?format=json'
+        assert_response :unprocessable_content
+        assert_match message, response.parsed_body['error']
+      end
+      assert_empty dns.asked
+    end
+  end
+
+  test 'related links avoid all records from authoritative servers' do
+    search 'a.testing.d53.co'
+    assert_select 'a[href=?]', '/all/a.testing.d53.co', text: /See all records/
+    assert_select 'a[href=?]', '/compare/a/a.testing.d53.co', text: 'Compare on all servers'
+
+    with_dns_response(->(type, _) { dns_answer('a.testing.d53.co', type) }) do
+      get '/compare/a/a.testing.d53.co'
+    end
+    assert_redirected_to comparison_path(Comparison.last)
+    assert_equal Query::SERVERS.keys.map(&:to_s).sort, Comparison.last.queries.map(&:server).sort
+    follow_redirect!
+    assert_response :success
+
+    with_dns_response(->(type, _) { dns_answer('a.testing.d53.co', type) }) do
+      get '/all/a.testing.d53.co'
+    end
+    assert_equal 'Cloudflare', Overview.last.server
   end
 
   test 'a second trace is turned away and not stored' do
@@ -197,9 +233,9 @@ class AuthoritativeLookupTest < ActionDispatch::IntegrationTest
     count.times { post queries_path, params: { query: { domain: '' } } }
   end
 
-  def search(domain, server: 'Authoritative', follow: true)
+  def search(domain, server: 'Authoritative', type: 'A', follow: true)
     post queries_path, params: {
-      query: { domain: domain, server: server, type: 'A' }
+      query: { domain: domain, server: server, type: type }
     }
     return unless follow
 

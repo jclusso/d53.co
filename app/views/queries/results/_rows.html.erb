@@ -2,7 +2,7 @@
     drops the table's built-in semantics, so the roles are spelled out. %>
 <% stacked = records.first.stacked? %>
 <table role="table" class="<%= class_names('w-full text-left', 'max-sm:block' => stacked) %>">
-  <caption class="<%= heading ? 'pb-1 text-left text-lime-500 font-semibold' : 'sr-only' %>">
+  <caption class="<%= heading ? class_names('pb-1 text-left text-lime-500 font-semibold', 'max-sm:block' => stacked) : 'sr-only' %>">
     <%= render 'queries/results/heading', type: type, owner: records.first.owner %>
   </caption>
   <thead role="rowgroup" class="<%= 'max-sm:sr-only' if stacked %>">
