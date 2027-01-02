@@ -36,8 +36,16 @@ class Query::RecordTest < ActiveSupport::TestCase
   end
 
   test 'soa contact is an email address' do
-    soa = record('SOA', mname: 'ns.d53.co', rname: 'first\.last.d53.co')
-    assert_equal ['first.last@d53.co'], field(soa, 'Contact').values
+    {
+      'dns.d53.co' => 'dns@d53.co',
+      'first\.last.d53.co' => 'first.last@d53.co',
+      'dns\\\\.d53.co' => 'dns\\@d53.co',
+      'dns\195.d53.co' => 'dns\195@d53.co',
+      '.' => '.'
+    }.each do |rname, contact|
+      soa = record('SOA', mname: 'ns.d53.co', rname: rname)
+      assert_equal [contact], field(soa, 'Contact').values
+    end
   end
 
   test 'dnskey drops the line breaks from its key' do

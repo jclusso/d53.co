@@ -198,9 +198,10 @@ class Query::Record
     text('Value', strings.join, note: note)
   end
 
-  # The first unescaped dot in an SOA contact stands for the @.
+  # The first unescaped dot in an SOA contact stands for the @. Bytes that can't
+  # be printed stay in their escaped \DDD form.
   def mailbox(name)
-    name.sub(/(?<!\\)\./, '@').delete('\\')
+    name.sub(/\A((?:\\.|[^\\.])+)\./, '\1@').gsub(/\\(\D)/, '\1')
   end
 
   def [](key)
