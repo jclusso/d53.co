@@ -117,6 +117,20 @@
         ]
       }
     JSON
+    <p>
+      Put <code class="<%= code %>">compare</code> before a type to ask all
+      <%= Comparison::SERVERS.size %> servers the same thing. It counts as
+      <%= Comparison::SERVERS.size %> lookups. All records can't be compared.
+    </p>
+    <%= render 'example', code: 'curl https://d53.co/compare/a/google.com' %>
+    <p>
+      In text, the records come under the servers that gave them, without a TTL
+      because each server counts down its own. JSON adds
+      <code class="<%= code %>">same_answers</code>, which lists the servers that
+      agree together and leaves out any that didn't answer. Different answers can
+      be normal, since many sites vary them by place.
+    </p>
+    <%= render 'example', copy: false, code: '"same_answers": [["Cloudflare", "Google"], ["Quad9"]]' %>
   </section>
 
   <section class="space-y-3">
