@@ -10,7 +10,11 @@ class QueriesController < ApplicationController
     @recent = SessionHistory.recent(
       session.id.to_s, limit: params[:limit].to_i.clamp(25, 500)
     )
-    @query = Query.new(@recent.first&.slice(:type, :server))
+    # A group covering every type or server has none to go back to.
+    @query = Query.new(
+      type: @recent.map(&:type).find { |type| Query::TYPES.include?(type) },
+      server: @recent.map(&:server).find { |server| server != 'All' }.to_s
+    )
   end
 
   def show

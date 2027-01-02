@@ -101,6 +101,19 @@ class OverviewsControllerTest < ActionDispatch::IntegrationTest
     assert_select 'tbody', false
   end
 
+  test 'the form remembers the last single type and the last server' do
+    session_id = start_session
+    Query.create!(
+      domain: 'd53.co', type: 'MX', server: 'Quad9', session_id: session_id,
+      created_at: 1.minute.ago
+    )
+    Overview.create!(domain: 'd53.co', server: 'Google', session_id: session_id)
+
+    get root_url
+    assert_select 'select[name="query[type]"] option[selected]', text: 'MX'
+    assert_select 'select[name="query[server]"] option[selected]', text: 'Google'
+  end
+
   test 'destroy 404s for another session' do
     overview = Overview.create!(domain: 'd53.co', server: 'Google', session_id: 'x')
     start_session

@@ -42,7 +42,10 @@ class QueryGroup < ApplicationRecord
   def look_up!
     started_at = Time.monotonic_now
     threads = queries.map do |query|
-      Thread.new(query.dup, &:do_dns_lookup!).tap do |thread|
+      Thread.new(query.dup) do |copy|
+        # Keeps development from reloading the code while a thread runs it.
+        Rails.application.executor.wrap { copy.do_dns_lookup! }
+      end.tap do |thread|
         thread.report_on_exception = false
       end
     end
