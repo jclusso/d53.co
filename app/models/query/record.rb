@@ -71,7 +71,7 @@ class Query::Record
         text('Certificate type', self['certtype']),
         text('Algorithm', self['algorithm']),
         plain('Key tag', self['keytag']),
-        text('Certificate', self['cert'])
+        text('Certificate', self['cert']&.delete("\n"))
       ]
     when 'CNAME' then [name('Points to', self['name'])]
     when 'DNSKEY'

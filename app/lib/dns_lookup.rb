@@ -66,7 +66,7 @@ class DNSLookup
       when Dnsruby::RR::IN::CERT
         hash.merge!(
           algorithm: answer.alg&.to_s,
-          cert: answer.cert,
+          cert: encode_as_b64(answer.cert),
           certtype: answer.certtype&.to_s,
           keytag: answer.keytag
         )
@@ -88,7 +88,7 @@ class DNSLookup
           key_tag: answer.key_tag
         )
       when Dnsruby::RR::IN::HINFO
-        hash[:data] = answer.cpu
+        hash[:data] = to_text(answer.cpu)
       when Dnsruby::RR::IN::HTTPS, Dnsruby::RR::IN::SVCB
         hash.merge!(
           priority: answer.priority,
@@ -146,7 +146,7 @@ class DNSLookup
       when Dnsruby::RR::IN::URI
         hash.merge!(
           priority: answer.priority,
-          target: answer.target,
+          target: to_text(answer.target),
           weight: answer.weight
         )
       end

@@ -13,6 +13,16 @@ module ActiveSupport
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
 
+    # For answers no live server can be counted on to keep giving.
+    def with_dns_response(response)
+      resolver = Object.new
+      resolver.define_singleton_method(:query) { |*| response.call }
+      Dnsruby::Resolver.define_singleton_method(:new) { |*| resolver }
+      yield
+    ensure
+      Dnsruby::Resolver.singleton_class.remove_method(:new)
+    end
+
     # Recorded DNS lookups finish in well under a millisecond, so tests that
     # check a lookup's duration advance the clock by a fixed step per read.
     def with_monotonic_clock(step:)

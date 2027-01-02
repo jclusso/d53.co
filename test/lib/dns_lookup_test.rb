@@ -100,7 +100,7 @@ class DNSLookupTest < ActiveSupport::TestCase
     assert_equal(
       [
         {
-          type: 'CERT', algorithm: 'RSASHA256', cert: 'this-is-a-test-cert',
+          type: 'CERT', algorithm: 'RSASHA256', cert: 'dGhpcy1pcy1hLXRlc3QtY2VydA==',
           certtype: 'PKIX', keytag: 1
         }
       ],
@@ -324,18 +324,31 @@ class DNSLookupTest < ActiveSupport::TestCase
     assert_match "_25._tcp.mail.ietf.org.\tIN\tTLSA", response[:zone]
   end
 
-  def test_txt_outside_ascii
-    response = Dnsruby::Message.new('example.com', 'TXT')
-    record = Dnsruby::RR.create('example.com. 300 IN TXT "x"')
-    record.strings = ['café'.b, "\xFF".b]
-    response.add_answer(record)
-
-    results = with_dns_response(-> { response }) do
-      dns_lookup.run('example.com', 'TXT')
+  # Each value holds "café" followed by a byte that isn't valid UTF-8.
+  def test_text_outside_ascii
+    text = "caf\xC3\xA9\xFF".b
+    string = [text.bytesize].pack('C') + text
+    {
+      'TXT' => string,
+      'CAA' => "\x00\x05issue".b + text,
+      'URI' => [1, 1].pack('nn') + text,
+      'HINFO' => string + string,
+      'NAPTR' => [1, 1].pack('nn') + (string * 3) + "\x00".b
+    }.each do |type, data|
+      results = with_dns_response(-> { wire_response(type, data) }) do
+        dns_lookup.run('d53.co', type)
+      end
+      assert_includes results.to_json, "café\uFFFD", type
+      assert_includes results[:zone], "d53.co.\t60\tIN\t#{type}", type
     end
-    assert_equal ['café', "\uFFFD"], results.dig(:json, :answer, 0, :strings)
-    assert_includes results.to_json, 'café'
-    assert_match 'café', results[:zone]
+  end
+
+  def test_binary_cert
+    data = [1, 1, 8].pack('nnC') + "\x30\x82\xFF".b
+    results = with_dns_response(-> { wire_response('CERT', data) }) do
+      dns_lookup.run('d53.co', 'CERT')
+    end
+    assert_equal 'MIL/', results.dig(:json, :answer, 0, :cert)
   end
 
   def test_txt
@@ -376,14 +389,15 @@ class DNSLookupTest < ActiveSupport::TestCase
     { json: remove_dynamic(response.dig(:json, :answer)), zone: response[:zone] }
   end
 
-  # For answers no live server can be counted on to keep giving.
-  def with_dns_response(response)
-    resolver = Object.new
-    resolver.define_singleton_method(:query) { |*| response.call }
-    Dnsruby::Resolver.define_singleton_method(:new) { |*| resolver }
-    yield
-  ensure
-    Dnsruby::Resolver.singleton_class.remove_method(:new)
+  # A response decoded from the bytes a server sends, since that is where
+  # dnsruby leaves strings in binary.
+  def wire_response(type, data)
+    query = Dnsruby::Message.new('d53.co', type).encode
+    answer = [0xC00C, Dnsruby::Types.new(type).code, 1, 60, data.bytesize]
+    header = query[0, 2] + [0x8180, 1, 1, 0, 0].pack('n5')
+    Dnsruby::Message.decode(
+      header + query[12..] + answer.pack('nnnNn') + data
+    )
   end
 
   def remove_dynamic(fields)

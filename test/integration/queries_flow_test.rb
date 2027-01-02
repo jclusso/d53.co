@@ -36,6 +36,21 @@ class QueriesFlowTest < ActionDispatch::IntegrationTest
     assert_select 'td', text: /test-text/
   end
 
+  test 'a txt value outside ascii shows in every view' do
+    response = Dnsruby::Message.new('d53.co', 'TXT')
+    record = Dnsruby::RR.create('d53.co. 300 IN TXT "x"')
+    record.strings = ["caf\xC3\xA9\xFF".b]
+    response.add_answer(record)
+    with_dns_response(-> { response }) { get '/txt/d53.co' }
+
+    follow_redirect!
+    assert_select 'td', text: /café\uFFFD/
+    get path, params: { view: 'json' }
+    assert_select 'code.language-json', text: /café\uFFFD/
+    get path, params: { view: 'zone' }
+    assert_select 'code.language-dns', text: /café\uFFFD/
+  end
+
   test 'a shortcut works for a type named like a protocol' do
     get '/https/cloudflare.com'
     follow_redirect!
