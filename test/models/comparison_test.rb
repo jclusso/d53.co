@@ -79,6 +79,28 @@ class ComparisonTest < ActiveSupport::TestCase
     )
   end
 
+  test 'the same records differ when one server failed to validate them' do
+    json = { status: 'NOERROR', answer: [{ type: 'A', address: '1.2.3.4', ttl: 60 }] }
+    comparison = Comparison.new(domain: 'd53.co', type: 'A')
+    { 'Cloudflare' => true, 'Google' => false, 'Quad9' => false }.each do |server, failed|
+      comparison.queries.build(
+        domain: 'd53.co', type: 'A', server: server, dnssec_failed: failed,
+        results: { json: json }
+      )
+    end
+    comparison.queries.build(
+      domain: 'd53.co', type: 'A', server: 'Dyn', dnssec_failed: true,
+      results: { json: { status: 'SERVFAIL' } }
+    )
+    comparison.save!
+
+    assert_equal(
+      [%w[Google Quad9], %w[Cloudflare]],
+      comparison.reload.variants.map { |answers| answers.map(&:server) }
+    )
+    assert_equal %w[Dyn], comparison.failures.map(&:server)
+  end
+
   test 'leaves servers that did not answer out of the comparison' do
     respond = ->(type, server) {
       raise Dnsruby::ResolvTimeout if server == '8.8.8.8'
