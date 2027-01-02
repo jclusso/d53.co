@@ -13,10 +13,19 @@ Rails.application.routes.draw do
   root 'queries#index'
   resources :queries, only: %i[index create show destroy]
 
+  resource :api_guide, only: :show, path: 'api'
+
+  domain_name = /([^\/]+?)(?=\.json|\.html|$|\/)/
   get '(:server)/:type/:domain_name' => 'redirect#create',
       constraints: {
         server: Regexp.new(Query::SERVERS.keys.join('|'), 'i'),
         type: Regexp.new(Query::TYPES.join('|'), 'i'),
-        domain_name: /([^\/]+?)(?=\.json|\.html|$|\/)/
+        domain_name: domain_name
       }, as: :redirect
+
+  # Explains a mistyped type or server to API clients, where browsers get a 404.
+  # It matches most paths, so keep it last.
+  get '(:server)/:type/:domain_name' => 'redirect#create',
+      domain_name: domain_name,
+      constraints: ->(request) { !LookupFormat.new(request).html? }
 end
