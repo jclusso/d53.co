@@ -109,7 +109,7 @@ class DNSTrace < DNSLookup
     candidates = @zones.select do |zone|
       zone.contains?(name) && !(@type == 'DS' && zone.name.to_a == name.to_a)
     end
-    candidates.max_by(&:depth)
+    candidates.max_by(&:depth) || @zones.first # nothing is above the root
   end
 
   def alias_count

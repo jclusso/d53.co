@@ -35,6 +35,26 @@ class DNSTraceTest < ActiveSupport::TestCase
     assert_equal 'DS', json.dig(:answer, 0, :type)
   end
 
+  test 'handles a DS lookup for an alias of the root' do
+    root = ->(name, _) {
+      name.empty? ? dns_reply : dns_referral('example.com', 'ns.example.com' => A_SERVER)
+    }
+    with_dns_servers(ROOT => root, A_SERVER => ->(*) { dns_reply(answer: ['www.example.com. 60 IN CNAME .']) }) do
+      json = trace('www.example.com', 'DS')[:json]
+      assert_equal 'NOERROR', json[:status]
+      assert_equal :no_records, json[:trace].last[:result]
+    end
+  end
+
+  test 'takes the word of the zone above that there are no DS records' do
+    reply = ->(*) { dns_reply(authority: ['www.example.com. 60 IN NS ns.www.example.com.']) }
+    with_dns_servers(two_servers(reply, reply)) do
+      json = trace('www.example.com', 'DS')[:json]
+      assert_equal 'NOERROR', json[:status]
+      assert_equal :no_records, json[:trace].last[:result]
+    end
+  end
+
   test 'keeps an answer that also names the nameservers below' do
     reply = ->(*) {
       dns_reply(

@@ -18,7 +18,7 @@ class DNSTrace::Reply
       if authoritative? && matches.any? then :answer
       elsif authoritative? && alias_record then :alias
       elsif authoritative? && missing? then :nxdomain
-      elsif referral then :referral
+      elsif referral && !denies_ds? then :referral
       elsif authoritative? && response.rcode == 'NOERROR' then :no_records
       end
   end
@@ -53,6 +53,12 @@ class DNSTrace::Reply
 
   def authoritative? = response.header.aa
   def missing? = response.rcode == 'NXDOMAIN'
+
+  # The zone above is the one to say a zone has no DS records, and can name the
+  # zone's nameservers as it does.
+  def denies_ds?
+    authoritative? && type == 'DS' && referral.name.to_a == name.to_a
+  end
 
   # An alias is only followed when it isn't what the lookup is for.
   def alias_record
