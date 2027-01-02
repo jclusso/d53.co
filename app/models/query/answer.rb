@@ -12,6 +12,20 @@ class Query::Answer
     @json = @results['json'] || query.results
   end
 
+  # The public API's JSON. People build on this shape, so only add to it.
+  def as_json(*)
+    {
+      domain: domain, type: type, server: server, from: server_ip,
+      duration: query.duration, status: status,
+      dnssec_failed: dnssec_failed?, answer: raw_records
+    }.as_json
+  end
+
+  # Aliases in the order they lead, then the records in the table's order.
+  def text_lines
+    [*aliases, *groups.values.flatten].map(&:to_line)
+  end
+
   def json
     JSON.pretty_generate(@json)
   end
