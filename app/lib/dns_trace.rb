@@ -162,14 +162,18 @@ class DNSTrace < DNSLookup
 
     unknown = unknown.first(MAX_UNRESOLVED)
     found = []
+    spares = []
     %w[A AAAA].each do |type|
       unknown.each do |nameserver|
-        @client.resolve(nameserver.name, type).each do |address|
-          found << nameserver
-          yield nameserver, address
-        end
+        address, *others = @client.resolve(nameserver.name, type)
+        next unless address
+
+        found << nameserver
+        others.each { |other| spares << [nameserver, other] }
+        yield nameserver, address
       end
     end
+    spares.each(&)
     (unknown - found).each { |nameserver| yield nameserver, nil }
   end
 

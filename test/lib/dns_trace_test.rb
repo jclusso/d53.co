@@ -164,6 +164,25 @@ class DNSTraceTest < ActiveSupport::TestCase
     end
   end
 
+  test 'tries every resolved server before a second address of one' do
+    addresses = {
+      'ns1.example.net' => %w[9.0.1.1 9.0.1.2], 'ns2.example.net' => %w[9.0.2.1 9.0.2.2],
+      'ns3.example.net' => [B_SERVER]
+    }
+    servers = {
+      ROOT => ->(*) { dns_referral('example.com', addresses.transform_values { nil }) },
+      RESOLVER => ->(name, type) {
+        dns_reply(answer: type == 'A' ? addresses[name].map { |address| "#{name}. 60 IN A #{address}" } : [])
+      },
+      B_SERVER => method(:answer)
+    }
+    with_dns_servers(servers) do
+      json = trace[:json]
+      assert_equal B_SERVER, json[:from]
+      assert_equal %w[9.0.1.1 9.0.2.1], json[:trace].last[:failures].pluck(:address)
+    end
+  end
+
   test 'keeps the steps before a zone that never answers' do
     nameservers = (1..13).to_h { |i| ["ns#{i}.example.com", "9.0.0.#{i}"] }
     with_dns_servers(ROOT => ->(*) { dns_referral('example.com', nameservers) }) do |dns|
