@@ -8,6 +8,7 @@
 #  duration   :integer
 #  kind       :string           not null
 #  server     :string
+#  type       :string
 #  created_at :datetime         not null
 #  updated_at :datetime         not null
 #  session_id :string
@@ -28,6 +29,12 @@ class QueryGroup < ApplicationRecord
   has_many :queries, dependent: :delete_all
 
   validates_presence_of :domain
+
+  # Adds a copy of the query for each set of attributes that should differ.
+  def build_queries(query, variations)
+    shared = query.slice(:domain, :type, :server, :session_id)
+    queries.build(variations.map { |attributes| shared.merge(attributes) })
+  end
 
   # Looks up every query at once and saves them. Only DNS runs in the threads,
   # on copies, so none of them uses a database connection and one that is still

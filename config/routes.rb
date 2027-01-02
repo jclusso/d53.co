@@ -21,6 +21,14 @@ Rails.application.routes.draw do
         domain_name: /([^\/]+?)(?=\.json|\.html|$|\/)/
       }, as: :overview_shortcut
 
+  resources :comparisons, only: %i[create show destroy]
+
+  get 'compare/:type/:domain_name' => 'comparisons/shortcuts#create',
+      constraints: {
+        type: Regexp.new(Query::TYPES.join('|'), 'i'),
+        domain_name: /([^\/]+?)(?=\.json|\.html|$|\/)/
+      }, as: :comparison_shortcut
+
   get '(:server)/:type/:domain_name' => 'redirect#create',
       constraints: {
         server: Regexp.new(Query::SERVERS.keys.join('|'), 'i'),

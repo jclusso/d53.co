@@ -9,6 +9,7 @@ require 'test_helper'
 #  duration   :integer
 #  kind       :string           not null
 #  server     :string
+#  type       :string
 #  created_at :datetime         not null
 #  updated_at :datetime         not null
 #  session_id :string

@@ -29,6 +29,19 @@ module QueriesHelper
     count.zero? ? 'None' : pluralize(count, 'record')
   end
 
+  def comparison_summary(comparison)
+    answered = comparison.answers.size - comparison.failures.size
+    if comparison.variants.many?
+      "These servers gave #{comparison.variants.size} different answers"
+    elsif answered < 2
+      answered.zero? ? 'No server answered' : 'Only one server answered'
+    elsif comparison.failures.any?
+      "All #{answered} servers that answered agree"
+    else
+      "All #{answered} servers agree"
+    end
+  end
+
   def answer_state_text(answer, key)
     t(
       "queries.states.#{answer.state}.#{key}",

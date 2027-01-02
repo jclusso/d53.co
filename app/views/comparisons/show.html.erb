@@ -1,0 +1,64 @@
+<% content_for :title, @comparison.title %>
+<div class="space-y-8">
+  <%= render 'queries/form' %>
+  <%= render 'queries/summary', lookup: @comparison %>
+
+  <section class="bg-black p-4 rounded-lg sm:text-lg border-2 border-neutral-800 overflow-hidden">
+    <h2 class="text-lime-500 font-semibold">Results</h2>
+    <%= render layout: 'queries/results/copyable' do %>
+      <div class="space-y-1">
+        <p class="text-base sm:text-lg font-semibold"><%= comparison_summary(@comparison) %></p>
+        <% if @comparison.variants.many? %>
+          <p class="text-neutral-300">
+            This can be normal. Many sites send visitors to nearby addresses or
+            rotate through several, servers keep old answers for a while after a
+            change, and some servers block certain sites.
+          </p>
+        <% end %>
+        <p class="text-neutral-400">TTLs and the order of records aren't compared.</p>
+      </div>
+
+      <ul class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <% @comparison.answers.each do |answer| %>
+          <% variant = @comparison.variants.find { |answers| answers.include?(answer) } %>
+          <%= render 'queries/results/tile', query: answer.query, answer: answer, name: answer.server,
+            note: (@comparison.variants.many? ? "Answer #{@comparison.variants.index(variant).to_i + 1}" : record_count(answer)),
+            highlight: variant && variant != @comparison.most_common %>
+        <% end %>
+      </ul>
+
+      <% if @comparison.variants.any? %>
+        <div class="<%= class_names('grid gap-4', 'sm:grid-cols-2' => @comparison.fits_columns?) %>">
+          <% @comparison.variants.each.with_index(1) do |answers, number| %>
+            <% answer = answers.first %>
+            <section class="<%= class_names('min-w-0 space-y-4', 'p-4 rounded-lg border border-neutral-700' => @comparison.variants.many?) %>">
+              <% if @comparison.variants.many? %>
+                <div>
+                  <h3 class="font-semibold">Answer <%= number %></h3>
+                  <p class="text-neutral-400"><%= answers.map(&:server).to_sentence %></p>
+                </div>
+              <% end %>
+              <% if answer.dnssec_failed? %>
+                <%= render 'queries/results/dnssec_warning', answer: answer, servers: answers.map(&:server).to_sentence %>
+              <% end %>
+              <%= render 'queries/results/state', answer: answer if answer.state %>
+              <%= render 'queries/results/aliases', answer: answer if answer.aliases.any? %>
+              <%= render 'queries/results/groups', answer: answer, heading: true %>
+            </section>
+          <% end %>
+        </div>
+      <% end %>
+
+      <% if @comparison.failures.any? %>
+        <section class="p-4 rounded-lg border border-amber-400 space-y-1">
+          <h3 class="text-amber-400 font-semibold">No answer from <%= @comparison.failures.map(&:server).to_sentence %></h3>
+          <p class="text-neutral-300">Left out of the comparison. Open a server above to see what went wrong.</p>
+        </section>
+      <% end %>
+    <% end %>
+  </section>
+
+  <%= render 'queries/links', lookup: @comparison, realtime_url: comparison_shortcut_url(@comparison.redirect_params) %>
+</div>
+
+<%= render 'queries/footer', lookup: @comparison, removable: true %>

@@ -9,8 +9,9 @@
     <%= form.select :type, Query::TYPES, {}, { class: 'form-field__input col-span-2 sm:col-span-1' } %>
     <%= form.select :server, Query::SERVERS.keys, {}, { class: 'form-field__input col-span-3 sm:col-span-2' } %>
   </div>
-  <div class="grid sm:grid-cols-3 gap-3">
-    <%= form.submit 'Search', class: 'btn sm:col-span-2' %>
+  <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+    <%= form.submit 'Search', class: 'btn max-sm:col-span-2' %>
     <%= form.submit 'All records', name: nil, formaction: overviews_path, class: 'btn-secondary' %>
+    <%= form.submit 'All servers', name: nil, formaction: comparisons_path, class: 'btn-secondary' %>
   </div>
 <% end %>
