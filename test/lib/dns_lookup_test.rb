@@ -40,6 +40,18 @@ class DNSLookupTest < ActiveSupport::TestCase
     assert_match 'NOTIMP', response[:zone]
   end
 
+  def test_refused
+    # an authoritative server that refuses names it doesn't serve
+    response = DNSLookup.new('216.239.32.10').run('d53.co', 'A')
+    assert_equal({ status: 'REFUSED', from: '216.239.32.10' }, response[:json])
+    assert_match 'REFUSED', response[:zone]
+  end
+
+  def test_other_error
+    response = dns_lookup.run("#{'a' * 70}.com", 'A')
+    assert_equal({ status: 'OTHER ERROR', from: '1.1.1.1' }, response[:json])
+  end
+
   def test_a
     response = get_answer('a.testing.d53.co', 'A')
     assert_equal([{ type: 'A', address: '0.0.0.0' }], response[:json])

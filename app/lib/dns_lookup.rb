@@ -34,9 +34,9 @@ class DNSLookup
     { json: { status: 'SERVFAIL', from: @server }, zone: e.response.to_s }
   rescue Dnsruby::ResolvTimeout
     { json: { status: 'TIMEOUT', from: @server } }
-  rescue Dnsruby::NotImp => e
-    { json: { status: 'NOTIMP', from: @server }, zone: e.response.to_s }
-  rescue Dnsruby::OtherResolvError
+  rescue Dnsruby::NotImp, Dnsruby::Refused, Dnsruby::FormErr => e
+    { json: { status: e.response.rcode.to_s, from: @server }, zone: e.response.to_s }
+  rescue Dnsruby::ResolvError
     { json: { status: 'OTHER ERROR', from: @server } }
   ensure
     @duration = (Time.monotonic_now - start_time) * 1000

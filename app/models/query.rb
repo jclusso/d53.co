@@ -34,7 +34,11 @@ class Query < ApplicationRecord
   }.freeze
   TYPES = %w[A AAAA ANY CAA CERT CNAME DNSKEY DS MX NS PTR SOA TXT URI].freeze
 
+  MAX_DOMAIN_LENGTH = 253
+  MAX_LABEL_LENGTH = 63
+
   validates_presence_of :domain, :server, :type
+  validate :domain_is_a_dns_name, if: -> { domain.present? }
 
   scope :for_session, ->(session_id) {
     session_id.present? ? where(session_id: session_id) : none
@@ -44,10 +48,15 @@ class Query < ApplicationRecord
     return unless value.present?
 
     cleaned_value = value.
-      gsub(/(^\w+:|^)\/\//, ''). # remove protocols
-      gsub(/\/(?:[^\/]|\/(?!$))*$/, ''). # remove path
-      gsub(/\.$/, ''). # remove trailing period
-      delete(' '). # remove any spaces
+      unicode_normalize. # accents can arrive as separate characters
+      gsub(/[[:space:]]/, '').
+      tr('。．｡', '.'). # normalize the dots internationalized names allow
+      sub(%r{\A(\w+:)?//}, ''). # remove protocol
+      sub(%r{[/?#].*\z}, ''). # remove path, query, and fragment
+      sub(/\A.*@/, ''). # remove user info
+      sub(/\A\[(.+)\](:\d*)?\z/, '\1'). # unwrap IPv6 addresses
+      sub(/\A([^:]+):\d*\z/, '\1'). # remove port, but leave IPv6 addresses
+      gsub(/\A\.+|\.\z/, ''). # remove leading periods and a trailing one
       downcase
 
     super(cleaned_value)
@@ -87,5 +96,31 @@ class Query < ApplicationRecord
 
   def redirect_params
     { domain_name: domain, type: type.downcase, server: server.downcase }
+  end
+
+  private
+
+  # DNS limits apply to the name as sent, which is punycode for
+  # internationalized names.
+  def domain_is_a_dns_name
+    # Checked first because encoding a very long name is slow.
+    return add_domain_too_long if domain.length > MAX_DOMAIN_LENGTH
+
+    name = SimpleIDN.to_ascii(domain)
+    labels = name.split('.', -1)
+
+    if name.match?(/[[:cntrl:]\\]/)
+      errors.add(:domain, :invalid)
+    elsif labels.empty? || labels.any?(&:empty?)
+      errors.add(:domain, "can't have an empty label")
+    elsif labels.any? { |label| label.length > MAX_LABEL_LENGTH }
+      errors.add(:domain, "can't have a label over #{MAX_LABEL_LENGTH} characters")
+    elsif name.length > MAX_DOMAIN_LENGTH
+      add_domain_too_long
+    end
+  end
+
+  def add_domain_too_long
+    errors.add(:domain, :too_long, count: MAX_DOMAIN_LENGTH)
   end
 end
